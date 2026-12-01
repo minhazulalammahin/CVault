@@ -1,0 +1,376 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { BarChart3, Filter } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { db } from "@/lib/db";
+import { isSameLocalDay } from "@/lib/utils";
+import type { CandidateStatus } from "@/types/candidate";
+
+const STATUS_OPTIONS: CandidateStatus[] = [
+  "Pending",
+  "Shortlisted",
+  "Interview Scheduled",
+  "Selected",
+  "Rejected",
+];
+
+const PALETTE = [
+  "#1e40af",
+  "#2563eb",
+  "#0ea5e9",
+  "#10b981",
+  "#f59e0b",
+  "#ef4444",
+  "#8b5cf6",
+];
+
+export default function AnalyticsPage() {
+  const candidates = useLiveQuery(() => db.candidates.toArray(), [], []);
+
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [skillFilter, setSkillFilter] = useState<string>("all");
+  const [daysWindow, setDaysWindow] = useState<number>(14);
+
+  const allSkills = useMemo(() => {
+    const s = new Set<string>();
+    candidates.forEach((c) => c.technicalSkills.forEach((sk) => s.add(sk)));
+    return Array.from(s).sort();
+  }, [candidates]);
+
+  const filtered = useMemo(() => {
+    const cutoff = Date.now() - daysWindow * 86_400_000;
+    return candidates.filter((c) => {
+      if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      if (
+        skillFilter !== "all" &&
+        !c.technicalSkills.some(
+          (sk) => sk.toLowerCase() === skillFilter.toLowerCase()
+        )
+      ) {
+        return false;
+      }
+      if (daysWindow < 365) {
+        const ts = new Date(c.scanDate).getTime();
+        if (!Number.isNaN(ts) && ts < cutoff) return false;
+      }
+      return true;
+    });
+  }, [candidates, daysWindow, skillFilter, statusFilter]);
+
+  const skillsDistribution = useMemo(() => {
+    const map = new Map<string, number>();
+    filtered.forEach((c) =>
+      c.technicalSkills.forEach((s) => map.set(s, (map.get(s) || 0) + 1))
+    );
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([name, count]) => ({ name, count }));
+  }, [filtered]);
+
+  const educationDistribution = useMemo(() => {
+    const buckets: Record<string, number> = {
+      "Bachelor's": 0,
+      "Master's / MBA": 0,
+      "Ph.D.": 0,
+      "Diploma / Other": 0,
+      "Not Found": 0,
+    };
+    filtered.forEach((c) => {
+      const e = c.education.toLowerCase();
+      if (!e || e === "not found") buckets["Not Found"]++;
+      else if (/ph\.?d|doctor/i.test(e)) buckets["Ph.D."]++;
+      else if (/m\.?sc|m\.?tech|master|mba/i.test(e)) buckets["Master's / MBA"]++;
+      else if (/b\.?sc|b\.?tech|bachelor|bba|b\.?a\b/i.test(e))
+        buckets["Bachelor's"]++;
+      else buckets["Diploma / Other"]++;
+    });
+    return Object.entries(buckets)
+      .filter(([, v]) => v > 0)
+      .map(([name, value]) => ({ name, value }));
+  }, [filtered]);
+
+  const experienceDistribution = useMemo(() => {
+    const buckets = [
+      { range: "0–1 yrs", count: 0 },
+      { range: "1–3 yrs", count: 0 },
+      { range: "3–5 yrs", count: 0 },
+      { range: "5+ yrs", count: 0 },
+      { range: "Unspecified", count: 0 },
+    ];
+    filtered.forEach((c) => {
+      if (c.experienceYears === undefined) {
+        buckets[4].count++;
+      } else if (c.experienceYears <= 1) {
+        buckets[0].count++;
+      } else if (c.experienceYears <= 3) {
+        buckets[1].count++;
+      } else if (c.experienceYears <= 5) {
+        buckets[2].count++;
+      } else {
+        buckets[3].count++;
+      }
+    });
+    return buckets;
+  }, [filtered]);
+
+  const statusDistribution = useMemo(() => {
+    const map = new Map<string, number>();
+    filtered.forEach((c) => map.set(c.status, (map.get(c.status) || 0) + 1));
+    return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
+  }, [filtered]);
+
+  const dailyStats = useMemo(() => {
+    const countDays = Math.min(daysWindow, 14);
+    const arr: { label: string; scans: number }[] = [];
+    for (let i = countDays - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      arr.push({
+        label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        scans: filtered.filter((c) => isSameLocalDay(c.scanDate, d)).length,
+      });
+    }
+    return arr;
+  }, [daysWindow, filtered]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <BarChart3 className="h-6 w-6 text-blue-600" />
+            Recruitment Analytics
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Interactive insights across {filtered.length} matching candidate(s)
+          </p>
+        </div>
+
+        {/* Interactive Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Filter className="h-4 w-4 text-slate-400" />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter analytics by status"
+            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium"
+          >
+            <option value="all">All Statuses</option>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={skillFilter}
+            onChange={(e) => setSkillFilter(e.target.value)}
+            aria-label="Filter analytics by skill"
+            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium max-w-[150px]"
+          >
+            <option value="all">All Skills</option>
+            {allSkills.map((sk) => (
+              <option key={sk} value={sk}>
+                {sk}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={daysWindow}
+            onChange={(e) => setDaysWindow(Number(e.target.value))}
+            aria-label="Filter analytics by date window"
+            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium"
+          >
+            <option value={7}>Last 7 Days</option>
+            <option value={14}>Last 14 Days</option>
+            <option value={30}>Last 30 Days</option>
+            <option value={3650}>All Time</option>
+          </select>
+
+          {(statusFilter !== "all" || skillFilter !== "all") && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStatusFilter("all");
+                setSkillFilter("all");
+              }}
+            >
+              Reset
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Charts Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle>Total Candidates by Technical Skills</CardTitle>
+            <CardDescription>Top 12 skills matched from scanned CVs</CardDescription>
+          </CardHeader>
+          <CardContent className="h-72">
+            {skillsDistribution.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                No skill data for current filter
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={skillsDistribution}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-20} textAnchor="end" height={55} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#1e40af" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Education Distribution</CardTitle>
+            <CardDescription>Academic degree levels across candidates</CardDescription>
+          </CardHeader>
+          <CardContent className="h-72">
+            {educationDistribution.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                No education data available
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={educationDistribution}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={48}
+                    outerRadius={82}
+                    paddingAngle={3}
+                  >
+                    {educationDistribution.map((_, idx) => (
+                      <Cell key={idx} fill={PALETTE[idx % PALETTE.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: "12px" }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <CardHeader>
+            <CardTitle>Experience Distribution</CardTitle>
+            <CardDescription>Estimated years of experience</CardDescription>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={experienceDistribution}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="range" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Bar dataKey="count" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <CardHeader>
+            <CardTitle>Candidate Status Distribution</CardTitle>
+            <CardDescription>Current hiring stage breakdown</CardDescription>
+          </CardHeader>
+          <CardContent className="h-64">
+            {statusDistribution.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                No status data available
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={statusDistribution}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={45}
+                    outerRadius={78}
+                    paddingAngle={3}
+                  >
+                    {statusDistribution.map((_, idx) => (
+                      <Cell key={idx} fill={PALETTE[idx % PALETTE.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: "12px" }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-12">
+          <CardHeader>
+            <CardTitle>Daily Scanning Statistics</CardTitle>
+            <CardDescription>Daily CV throughput over the selected window</CardDescription>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={dailyStats}>
+                <defs>
+                  <linearGradient id="dailyArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Area
+                  type="monotone"
+                  dataKey="scans"
+                  stroke="#2563eb"
+                  strokeWidth={2}
+                  fill="url(#dailyArea)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
