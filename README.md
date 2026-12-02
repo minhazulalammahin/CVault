@@ -80,10 +80,34 @@
 | `npm run start` | Start production Next.js server |
 | `npm run lint` | Run ESLint across the codebase |
 | `npm test` | Run Vitest unit and integration tests |
+| `npm run cf-build` | Build the OpenNext bundle for Cloudflare Workers |
+| `npm run preview` | Build and preview locally on Cloudflare Workers (`workerd`) |
+| `npm run deploy` | Build and deploy to Cloudflare Workers |
+| `npm run cf-typegen` | Generate Cloudflare Worker `CloudflareEnv` types |
 
 ---
 
 ## Deployment
+
+### Cloudflare Workers (OpenNext)
+
+Configuration files:
+- `wrangler.jsonc`: Defines Worker name `cvault`, `.open-next/worker.js` entrypoint, static `ASSETS` binding, `nodejs_compat` compatibility flags, and `WORKER_SELF_REFERENCE` bound to `cvault`.
+- `open-next.config.ts`: Configures `@opennextjs/cloudflare`.
+
+**Cloudflare Workers Builds (Git Integration):**
+1. Ensure the Cloudflare Worker name is `cvault` (matching `wrangler.jsonc`).
+2. **Build command**: `npx opennextjs-cloudflare build` (or `npm run cf-build`)
+3. **Deploy command**: `npx opennextjs-cloudflare deploy`
+4. Store any local development secrets in `.dev.vars` (git-ignored) and production secrets in the Cloudflare Dashboard or via `npx wrangler secret put <KEY>`. CVora does not require any secrets or external database for local-first operation.
+
+**Manual CLI Deployment:**
+```bash
+npm ci
+npm test
+npm run cf-build
+npx opennextjs-cloudflare deploy
+```
 
 ### Vercel / Managed Hosting
 
