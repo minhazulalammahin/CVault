@@ -1,4 +1,3 @@
-import ExcelJS from "exceljs";
 import type { CandidateRecord } from "@/types/candidate";
 import { NOT_FOUND } from "@/lib/cv-parser";
 import { formatDisplayDateTime } from "@/lib/utils";
@@ -113,6 +112,10 @@ export async function generateCandidatesWorkbookBuffer(
   candidates: CandidateRecord[],
   sheetTitle = "Candidates"
 ): Promise<Uint8Array> {
+  const excelJsModule = await import("exceljs");
+  const ExcelJS =
+    excelJsModule.default ??
+    (excelJsModule as unknown as typeof import("exceljs"));
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "CV Scanner AI";
   workbook.created = new Date();
