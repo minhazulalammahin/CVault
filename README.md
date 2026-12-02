@@ -76,13 +76,14 @@
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Start Next.js development server |
-| `npm run build` | Build production bundle |
+| `npm run build` | Build the OpenNext bundle for Cloudflare Workers |
+| `npm run build:next` | Build standalone Next.js production app (Node.js) |
 | `npm run start` | Start production Next.js server |
 | `npm run lint` | Run ESLint across the codebase |
 | `npm test` | Run Vitest unit and integration tests |
-| `npm run cf-build` | Build the OpenNext bundle for Cloudflare Workers |
+| `npm run cf-build` | Alias for `opennextjs-cloudflare build` |
 | `npm run preview` | Build and preview locally on Cloudflare Workers (`workerd`) |
-| `npm run deploy` | Build and deploy to Cloudflare Workers |
+| `npm run deploy` | Deploy the built OpenNext bundle (`opennextjs-cloudflare deploy`) |
 | `npm run cf-typegen` | Generate Cloudflare Worker `CloudflareEnv` types |
 
 ---
@@ -93,26 +94,26 @@
 
 Configuration files:
 - `wrangler.jsonc`: Defines Worker name `cvault`, `.open-next/worker.js` entrypoint, static `ASSETS` binding, `nodejs_compat` compatibility flags, and `WORKER_SELF_REFERENCE` bound to `cvault`.
-- `open-next.config.ts`: Configures `@opennextjs/cloudflare`.
+- `open-next.config.ts`: Configures `@opennextjs/cloudflare` with `buildCommand: "npm run build:next"`.
 
 **Cloudflare Workers Builds (Git Integration):**
 1. Ensure the Cloudflare Worker name is `cvault` (matching `wrangler.jsonc`).
-2. **Build command**: `npx opennextjs-cloudflare build` (or `npm run cf-build`)
-3. **Deploy command**: `npx opennextjs-cloudflare deploy`
+2. **Build command**: `npm run build` (runs `opennextjs-cloudflare build`)
+3. **Deploy command**: `npx opennextjs-cloudflare deploy` (or `npm run deploy`)
 4. Store any local development secrets in `.dev.vars` (git-ignored) and production secrets in the Cloudflare Dashboard or via `npx wrangler secret put <KEY>`. CVora does not require any secrets or external database for local-first operation.
 
 **Manual CLI Deployment:**
 ```bash
 npm ci
 npm test
-npm run cf-build
-npx opennextjs-cloudflare deploy
+npm run build
+npm run deploy
 ```
 
 ### Vercel / Managed Hosting
 
 1. Connect the repository to Vercel (or any Node.js hosting provider).
-2. Build command: `npm run build`
+2. Build command: `npm run build:next`
 3. Start command: `npm run start`
 4. No external database or secret environment variables are required for local-first operation—candidate records and scanned CVs remain private in each user's browser IndexedDB.
 
@@ -121,7 +122,7 @@ npx opennextjs-cloudflare deploy
 ```bash
 npm ci
 npm test
-npm run build
+npm run build:next
 npm run start
 ```
 
