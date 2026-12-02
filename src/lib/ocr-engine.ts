@@ -1,4 +1,5 @@
 import type { Worker } from "tesseract.js";
+import { prepareImageForOcr } from "@/lib/image-processor";
 
 export interface OcrPageResult {
   text: string;
@@ -12,7 +13,7 @@ async function getOcrWorker(): Promise<Worker> {
   if (sharedWorkerPromise) return sharedWorkerPromise;
 
   sharedWorkerPromise = (async () => {
-    const { createWorker, OEM } = await import("tesseract.js");
+    const { createWorker, OEM, PSM } = await import("tesseract.js");
     const origin =
       typeof window !== "undefined" ? window.location.origin : "";
 
@@ -29,6 +30,12 @@ async function getOcrWorker(): Promise<Worker> {
       },
     });
 
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.AUTO,
+      preserve_interword_spaces: "1",
+      user_defined_dpi: "300",
+    });
+
     return worker;
   })();
 
@@ -38,6 +45,11 @@ async function getOcrWorker(): Promise<Worker> {
     sharedWorkerPromise = null;
     throw err;
   }
+}
+
+function scoreOcrReadability(text: string, confidence: number): number {
+  const words = text.match(/[A-Za-z]{2,}/g) || [];
+  return confidence * 1.2 + Math.min(80, words.length * 0.6);
 }
 
 export async function runOcrOnImages(
@@ -64,16 +76,40 @@ export async function runOcrOnImages(
     };
 
     try {
-      const result = await worker.recognize(images[i]);
-      const text = (result.data?.text || "").trim();
-      const conf =
+      const prepared = await prepareImageForOcr(images[i], 0);
+      const result = await worker.recognize(prepared);
+      let bestText = (result.data?.text || "").trim();
+      let bestConf =
         typeof result.data?.confidence === "number"
           ? Math.max(0, Math.min(100, Math.round(result.data.confidence)))
           : 0;
-      if (text) {
-        pageTexts.push(text);
+
+      // Auto orientation fallback when scan may be sideways or upside-down
+      const alphaCount = (bestText.match(/[A-Za-z]/g) || []).length;
+      if (bestConf < 48 || alphaCount < 35) {
+        let bestScore = scoreOcrReadability(bestText, bestConf);
+        for (const rot of [90, 270, 180]) {
+          const rotated = await prepareImageForOcr(images[i], rot);
+          const attempt = await worker.recognize(rotated);
+          const attemptText = (attempt.data?.text || "").trim();
+          const attemptConf =
+            typeof attempt.data?.confidence === "number"
+              ? Math.max(0, Math.min(100, Math.round(attempt.data.confidence)))
+              : 0;
+          const attemptScore = scoreOcrReadability(attemptText, attemptConf);
+          if (attemptScore > bestScore + 12) {
+            bestScore = attemptScore;
+            bestText = attemptText;
+            bestConf = attemptConf;
+          }
+          if (bestConf >= 75) break;
+        }
       }
-      confidences.push(conf);
+
+      if (bestText) {
+        pageTexts.push(bestText);
+      }
+      confidences.push(bestConf);
     } finally {
       progressSubscriber = null;
     }
@@ -101,4 +137,3 @@ export async function terminateOcrWorker(): Promise<void> {
     sharedWorkerPromise = null;
   }
 }
-

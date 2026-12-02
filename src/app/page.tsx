@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -9,7 +9,6 @@ import {
   Camera,
   CheckCircle2,
   ClipboardCheck,
-  Database,
   FileSpreadsheet,
   ScanLine,
   Sparkles,
@@ -31,6 +30,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { AvatarInitials } from "@/components/ui/avatar-initials";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,7 +41,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ReviewStateBadge, StatusBadge } from "@/components/ui/status-badge";
-import { db, loadSampleDataset } from "@/lib/db";
+import { db } from "@/lib/db";
 import { formatDisplayDate, isSameLocalDay } from "@/lib/utils";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -51,6 +52,13 @@ const STATUS_COLORS: Record<string, string> = {
   Rejected: "#ef4444",
 };
 
+const TOOLTIP_STYLE = {
+  borderRadius: "12px",
+  border: "1px solid #e2e8f0",
+  boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.08)",
+  fontSize: "12px",
+};
+
 export default function DashboardPage() {
   const candidates = useLiveQuery(
     () => db.candidates.orderBy("scanDate").reverse().toArray(),
@@ -58,7 +66,6 @@ export default function DashboardPage() {
     []
   );
   const scanHistory = useLiveQuery(() => db.scanHistory.toArray(), [], []);
-  const [loadingSample, setLoadingSample] = useState(false);
 
   const stats = useMemo(() => {
     const today = new Date();
@@ -76,6 +83,13 @@ export default function DashboardPage() {
     const approvedCount = candidates.filter(
       (c) => c.reviewState === "Approved"
     ).length;
+    const avgOcr =
+      candidates.length > 0
+        ? Math.round(
+            candidates.reduce((acc, c) => acc + (c.ocrConfidence || 0), 0) /
+              candidates.length
+          )
+        : 0;
 
     return {
       totalCandidates,
@@ -84,6 +98,7 @@ export default function DashboardPage() {
       shortlisted,
       pendingReviews,
       approvedCount,
+      avgOcr,
     };
   }, [candidates, scanHistory]);
 
@@ -129,72 +144,66 @@ export default function DashboardPage() {
 
   const recentCandidates = candidates.slice(0, 6);
 
-  const handleLoadSamples = async () => {
-    setLoadingSample(true);
-    try {
-      await loadSampleDataset();
-    } finally {
-      setLoadingSample(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
-      {/* Header + Primary Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Recruitment Dashboard
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Scan physical CVs, review OCR extractions, and export structured Excel spreadsheets offline.
-          </p>
-        </div>
+      {/* Executive Header Strip */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-gradient-to-br from-white via-white to-blue-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/30 p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/70 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
+              <Sparkles className="h-3 w-3" /> CVora Recruitment Command
+            </div>
+            <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white">
+              Recruitment Overview
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
+              Capture physical CVs with mobile camera OCR, review extracted candidate profiles side-by-side, and export formatted Excel workbooks offline.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button asChild>
-            <Link href="/scan">
-              <Camera className="h-4 w-4" /> Scan Physical CV
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/upload">
-              <Upload className="h-4 w-4" /> Upload PDF / Images
-            </Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/export">
-              <FileSpreadsheet className="h-4 w-4" /> Export Excel
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button asChild>
+              <Link href="/scan">
+                <Camera className="h-4 w-4" /> Scan Physical CV
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/upload">
+                <Upload className="h-4 w-4" /> Upload Files
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/export">
+                <FileSpreadsheet className="h-4 w-4" /> Export Excel
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Onboarding Banner when Empty */}
       {candidates.length === 0 && (
-        <Card className="border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/30">
-          <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
+        <Card className="border-blue-200/90 bg-gradient-to-r from-blue-50/80 via-indigo-50/40 to-white dark:border-blue-900 dark:from-blue-950/40 dark:to-slate-900">
+          <CardContent className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200 font-semibold text-sm">
                 <Sparkles className="h-4 w-4" />
                 Ready for Your Recruitment Event
               </div>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                Start scanning paper CVs with your mobile camera, upload batch PDFs/images, or load 4 sample candidates to explore the analytics and Excel export right away.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+                Start scanning paper CVs with your mobile camera or upload batch PDFs and images to extract candidate records offline.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLoadSamples}
-                disabled={loadingSample}
-              >
-                <Database className="h-4 w-4" />
-                {loadingSample ? "Loading..." : "Load Sample CVs"}
+              <Button asChild variant="outline" size="sm">
+                <Link href="/upload">
+                  <Upload className="h-4 w-4" /> Upload CVs
+                </Link>
               </Button>
               <Button asChild size="sm">
-                <Link href="/scan">Start Scanning</Link>
+                <Link href="/scan">
+                  <Camera className="h-4 w-4" /> Start Scanning
+                </Link>
               </Button>
             </div>
           </CardContent>
@@ -203,49 +212,55 @@ export default function DashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card>
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Total Candidates
               </span>
-              <Users className="h-4 w-4 text-blue-600" />
+              <span className="h-8 w-8 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-300 flex items-center justify-center">
+                <Users className="h-4 w-4" />
+              </span>
             </div>
-            <p className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
+            <p className="text-2xl sm:text-3xl font-bold mt-2.5 text-slate-900 dark:text-white tabular-nums">
               {stats.totalCandidates}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              {stats.approvedCount} finalized
+              {stats.approvedCount} finalized profiles
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Total CVs Scanned
               </span>
-              <ScanLine className="h-4 w-4 text-indigo-600" />
+              <span className="h-8 w-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                <ScanLine className="h-4 w-4" />
+              </span>
             </div>
-            <p className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
+            <p className="text-2xl sm:text-3xl font-bold mt-2.5 text-slate-900 dark:text-white tabular-nums">
               {stats.totalScanned}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Local IndexedDB store
+            <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+              {stats.avgOcr > 0 ? `Avg OCR ${stats.avgOcr}%` : "Local IndexedDB"}
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Today&apos;s Scans
               </span>
-              <CalendarCheck className="h-4 w-4 text-sky-600" />
+              <span className="h-8 w-8 rounded-xl bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-300 flex items-center justify-center">
+                <CalendarCheck className="h-4 w-4" />
+              </span>
             </div>
-            <p className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
+            <p className="text-2xl sm:text-3xl font-bold mt-2.5 text-slate-900 dark:text-white tabular-nums">
               {stats.todaysScans}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
@@ -254,37 +269,41 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover:-translate-y-0.5 hover:shadow-md">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Shortlisted / Selected
+                Shortlisted
               </span>
-              <UserCheck className="h-4 w-4 text-emerald-600" />
+              <span className="h-8 w-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+                <UserCheck className="h-4 w-4" />
+              </span>
             </div>
-            <p className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
+            <p className="text-2xl sm:text-3xl font-bold mt-2.5 text-slate-900 dark:text-white tabular-nums">
               {stats.shortlisted}
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              Top pipeline candidates
+              Shortlisted &amp; selected
             </p>
           </CardContent>
         </Card>
 
-        <Card className="col-span-2 lg:col-span-1">
+        <Card className="col-span-2 lg:col-span-1 hover:-translate-y-0.5 hover:shadow-md border-amber-200/70 dark:border-amber-900/60">
           <CardContent className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Pending Reviews
               </span>
-              <ClipboardCheck className="h-4 w-4 text-amber-600" />
+              <span className="h-8 w-8 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-300 flex items-center justify-center">
+                <ClipboardCheck className="h-4 w-4" />
+              </span>
             </div>
-            <p className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
+            <p className="text-2xl sm:text-3xl font-bold mt-2.5 text-slate-900 dark:text-white tabular-nums">
               {stats.pendingReviews}
             </p>
             <Link
               href="/review"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 mt-1 hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 hover:underline"
             >
               Open Review Queue <ArrowRight className="h-3 w-3" />
             </Link>
@@ -297,26 +316,42 @@ export default function DashboardPage() {
         <Card className="lg:col-span-5">
           <CardHeader>
             <CardTitle>Daily Scanning Activity</CardTitle>
-            <CardDescription>CVs added over the last 7 days</CardDescription>
+            <CardDescription>CV intake velocity over the last 7 days</CardDescription>
           </CardHeader>
-          <CardContent className="h-64">
+          <CardContent className="h-64 min-w-0 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={dailyTrendData}>
                 <defs>
                   <linearGradient id="scanGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1e40af" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#1e40af" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#1d4ed8" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#1d4ed8" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#94a3b8"
+                  strokeOpacity={0.22}
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="scans"
-                  stroke="#1e40af"
-                  strokeWidth={2}
+                  name="Scans"
+                  stroke="#1d4ed8"
+                  strokeWidth={2.5}
                   fill="url(#scanGrad)"
                 />
               </AreaChart>
@@ -327,26 +362,45 @@ export default function DashboardPage() {
         <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle>Top Technical Skills</CardTitle>
-            <CardDescription>Most frequent skills across candidates</CardDescription>
+            <CardDescription>Most frequent competencies detected</CardDescription>
           </CardHeader>
-          <CardContent className="h-64">
+          <CardContent className="h-64 min-w-0 w-full">
             {topSkillsData.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-slate-400">
                 Scan or upload CVs to see skill breakdown
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topSkillsData} layout="vertical" margin={{ left: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <BarChart data={topSkillsData} layout="vertical" margin={{ left: 6, right: 12 }}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#94a3b8"
+                    strokeOpacity={0.2}
+                    horizontal={false}
+                  />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <YAxis
                     type="category"
                     dataKey="skill"
                     width={92}
-                    tick={{ fontSize: 11 }}
+                    tick={{ fontSize: 11, fill: "#475569" }}
+                    axisLine={false}
+                    tickLine={false}
                   />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#2563eb" radius={[0, 4, 4, 0]} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Bar
+                    dataKey="count"
+                    name="Candidates"
+                    fill="#2563eb"
+                    radius={[0, 6, 6, 0]}
+                    barSize={18}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -355,32 +409,50 @@ export default function DashboardPage() {
 
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Candidate Status</CardTitle>
-            <CardDescription>Recruitment pipeline split</CardDescription>
+            <CardTitle>Pipeline Status</CardTitle>
+            <CardDescription>Stage distribution</CardDescription>
           </CardHeader>
-          <CardContent className="h-64">
+          <CardContent className="h-64 min-w-0 w-full flex flex-col">
             {statusData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+              <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
                 No candidate status data yet
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={statusData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={42}
-                    outerRadius={72}
-                    paddingAngle={3}
-                  >
-                    {statusData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+              <>
+                <div className="flex-1 min-h-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={statusData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={44}
+                        outerRadius={70}
+                        paddingAngle={3}
+                      >
+                        {statusData.map((entry, idx) => (
+                          <Cell key={idx} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center pt-1">
+                  {statusData.map((s) => (
+                    <span
+                      key={s.name}
+                      className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300"
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: s.color }}
+                      />
+                      {s.name} ({s.value})
+                    </span>
+                  ))}
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -388,57 +460,77 @@ export default function DashboardPage() {
 
       {/* Recently Added Candidates */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b border-slate-100 dark:border-slate-800/80">
           <div>
             <CardTitle>Recently Added Candidates</CardTitle>
             <CardDescription>
-              Latest scanned and uploaded CVs awaiting review or shortlisted
+              Latest scanned and uploaded resumes across your recruitment batches
             </CardDescription>
           </div>
           <Button asChild variant="outline" size="sm">
             <Link href="/candidates">
-              View All <ArrowRight className="h-3.5 w-3.5" />
+              View Directory <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </Button>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-2">
           {recentCandidates.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500">
+            <div className="py-12 text-center text-sm text-slate-500">
               No candidates stored yet. Use <strong>Scan Physical CV</strong> or{" "}
-              <strong>Upload PDF / Images</strong> to begin.
+              <strong>Upload Files</strong> to begin.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {recentCandidates.map((cand) => (
                 <div
                   key={cand.candidateId}
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="py-3.5 px-2 rounded-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
-                        {cand.candidateId}
-                      </span>
-                      <Link
-                        href={
-                          cand.reviewState === "Needs Review"
-                            ? `/review?id=${cand.candidateId}`
-                            : `/candidates/${cand.candidateId}`
-                        }
-                        className="font-semibold text-sm text-slate-900 dark:text-white hover:underline truncate"
-                      >
-                        {cand.fullName}
-                      </Link>
-                      <StatusBadge status={cand.status} />
-                      <ReviewStateBadge state={cand.reviewState} />
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                    <AvatarInitials
+                      name={cand.fullName}
+                      seed={cand.candidateId}
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          {cand.candidateId}
+                        </span>
+                        <Link
+                          href={
+                            cand.reviewState === "Needs Review"
+                              ? `/review?id=${cand.candidateId}`
+                              : `/candidates/${cand.candidateId}`
+                          }
+                          className="font-semibold text-sm text-slate-900 dark:text-white hover:text-blue-700 dark:hover:text-blue-400 break-words"
+                        >
+                          {cand.fullName}
+                        </Link>
+                        <StatusBadge status={cand.status} />
+                        <ReviewStateBadge state={cand.reviewState} />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="truncate max-w-full sm:max-w-[220px]">
+                          {cand.email}
+                        </span>
+                        <span className="hidden sm:inline">•</span>
+                        <span>{cand.phone}</span>
+                        <span className="hidden sm:inline">•</span>
+                        <span>{formatDisplayDate(cand.scanDate)}</span>
+                        {cand.technicalSkills.slice(0, 3).map((sk) => (
+                          <Badge
+                            key={sk}
+                            variant="outline"
+                            className="text-[10px] px-1.5 py-0 hidden md:inline-flex"
+                          >
+                            {sk}
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {cand.email} • {cand.phone} • Scanned{" "}
-                      {formatDisplayDate(cand.scanDate)}
-                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 sm:pl-0">
                     {cand.reviewState === "Needs Review" ? (
                       <Button asChild size="sm" variant="amber">
                         <Link href={`/review?id=${cand.candidateId}`}>
@@ -448,7 +540,7 @@ export default function DashboardPage() {
                     ) : (
                       <Button asChild size="sm" variant="outline">
                         <Link href={`/candidates/${cand.candidateId}`}>
-                          View Profile
+                          Profile <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                       </Button>
                     )}
@@ -462,4 +554,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

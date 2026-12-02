@@ -26,20 +26,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useScanQueue } from "@/context/scan-queue-context";
+import {
+  prepareCvFilesForUpload,
+  type PreparedCvUploadItem,
+} from "@/lib/cv-file-intake";
 import { getSettings } from "@/lib/db";
-import { processScannedImage } from "@/lib/image-processor";
-import { processPdfFile } from "@/lib/pdf-processor";
-import { cn, fileToDataUrl, generateLocalId } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { DocumentPage } from "@/types/candidate";
 
-interface StagedUploadItem {
-  id: string;
-  fileName: string;
-  sourceType: "image" | "pdf";
-  pages: DocumentPage[];
-  preExtractedText?: string;
-  pdfDataUrl?: string;
-}
+type StagedUploadItem = PreparedCvUploadItem;
 
 export default function UploadCVPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,68 +74,18 @@ export default function UploadCVPage() {
     setErrorMsg(null);
 
     try {
-      const nextStaged: StagedUploadItem[] = [];
+      const { items, warnings } = await prepareCvFilesForUpload(files, {
+        autoEnhance,
+        existingQueueJobs: jobs,
+        existingFileNames: stagedItems.map((s) => s.fileName),
+        onProgress: (lbl) => setPrepStatus(lbl),
+      });
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const lower = file.name.toLowerCase();
-        const isPdf = file.type === "application/pdf" || lower.endsWith(".pdf");
-        const isImage =
-          file.type.startsWith("image/") ||
-          /\.(png|jpe?g|webp|bmp|gif)$/i.test(lower);
-
-        if (!isPdf && !isImage) {
-          setErrorMsg(
-            `Skipped "${file.name}" — please upload JPG, PNG, WEBP, or PDF files.`
-          );
-          continue;
-        }
-
-        if (isPdf) {
-          setPrepStatus(`Rendering PDF "${file.name}"...`);
-          const [pdfRes, pdfDataUrl] = await Promise.all([
-            processPdfFile(file, (_pct, lbl) => setPrepStatus(lbl)),
-            fileToDataUrl(file),
-          ]);
-          nextStaged.push({
-            id: generateLocalId("upload"),
-            fileName: file.name,
-            sourceType: "pdf",
-            pages: pdfRes.pages,
-            preExtractedText: pdfRes.hasSelectableText
-              ? pdfRes.extractedText
-              : undefined,
-            pdfDataUrl,
-          });
-        } else {
-          setPrepStatus(`Preparing image "${file.name}"...`);
-          const rawUrl = await fileToDataUrl(file);
-          const enhanced = autoEnhance
-            ? await processScannedImage({ dataUrl: rawUrl, filter: "enhanced" })
-            : { dataUrl: rawUrl, width: 1200, height: 1600 };
-
-          nextStaged.push({
-            id: generateLocalId("upload"),
-            fileName: file.name,
-            sourceType: "image",
-            pages: [
-              {
-                id: generateLocalId("imgpage"),
-                pageNumber: 1,
-                mimeType: "image/jpeg",
-                imageDataUrl: enhanced.dataUrl,
-                originalDataUrl: rawUrl,
-                width: enhanced.width,
-                height: enhanced.height,
-                sourceType: "image",
-                sourceFileName: file.name,
-              },
-            ],
-          });
-        }
+      if (warnings.length > 0) {
+        setErrorMsg(warnings.join(" "));
       }
 
-      setStagedItems((prev) => [...prev, ...nextStaged]);
+      setStagedItems((prev) => [...prev, ...items]);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to load uploaded file(s)."
@@ -217,6 +162,7 @@ export default function UploadCVPage() {
           sourceType: item.sourceType,
           pages: item.pages,
           preExtractedText: item.preExtractedText,
+          perPageTexts: item.perPageTexts,
           pdfDataUrl: item.pdfDataUrl,
           pdfFileName: item.fileName,
           batchLabel,
@@ -234,20 +180,22 @@ export default function UploadCVPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Upload className="h-6 w-6 text-blue-600" />
             Upload CVs (Images &amp; PDFs)
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Batch upload gallery photos or multi-page PDF resumes for offline extraction.
+            Batch upload gallery photos or multi-page PDF resumes for offline extraction and review.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Input
             value={batchLabel}
             onChange={(e) => setBatchLabel(e.target.value)}
             placeholder="Event / Batch Label"
-            className="w-48 h-9 text-xs"
+            aria-label="Event or batch label"
+            className="w-full sm:w-48 h-9 text-xs"
           />
         </div>
       </div>
@@ -264,15 +212,15 @@ export default function UploadCVPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Dropzone & Controls */}
+          {/* Dropzone & Grouping Controls */}
           <Card className="lg:col-span-7">
             <CardHeader>
               <CardTitle>Select Resume Files</CardTitle>
               <CardDescription>
-                Supports JPG, PNG, WEBP, and multi-page PDF documents
+                Drag &amp; drop multiple candidate files at once — processed locally without external APIs
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-5">
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -286,10 +234,10 @@ export default function UploadCVPage() {
                 }}
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
-                  "rounded-xl border-2 border-dashed p-8 sm:p-10 text-center cursor-pointer transition-colors",
+                  "group rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center cursor-pointer transition-all duration-200",
                   dragActive
-                    ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/30"
-                    : "border-slate-300 hover:border-blue-500 dark:border-slate-700"
+                    ? "border-blue-600 bg-blue-50/80 dark:bg-blue-950/30 scale-[1.01]"
+                    : "border-slate-300/90 hover:border-blue-500 hover:bg-slate-50/70 dark:border-slate-700 dark:hover:bg-slate-800/30"
                 )}
               >
                 <input
@@ -304,105 +252,132 @@ export default function UploadCVPage() {
                   }}
                 />
                 {preparing ? (
-                  <div className="space-y-2">
-                    <Loader2 className="h-9 w-9 mx-auto animate-spin text-blue-600" />
+                  <div className="space-y-3">
+                    <div className="mx-auto h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 flex items-center justify-center">
+                      <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+                    </div>
                     <p className="text-sm font-medium">{prepStatus}</p>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <Upload className="h-10 w-10 mx-auto text-blue-600" />
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Drop CV files here or click to browse
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Select multiple photos or PDFs for batch recruitment processing
-                    </p>
+                  <div className="space-y-3">
+                    <div className="mx-auto h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <Upload className="h-7 w-7" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                        Drop CV files here or click to browse
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Select 1 or 50+ CVs for non-blocking background extraction
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                      {["PDF (Multi-Page)", "JPG", "PNG", "WEBP"].map((fmt) => (
+                        <Badge key={fmt} variant="secondary" className="text-[10px]">
+                          {fmt}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
 
               {errorMsg && (
-                <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300">
+                <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/50 p-3.5 text-xs text-red-700 dark:text-red-300">
                   {errorMsg}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
-                    <Layers className="h-3.5 w-3.5" /> Grouping:
+              {/* Grouping Mode Cards */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-blue-600" /> File Grouping Mode
                   </span>
+                  <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoEnhance}
+                      onChange={(e) => setAutoEnhance(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    Auto-enhance images
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setBatchMode("separate")}
                     className={cn(
-                      "rounded-full px-3 py-1 text-xs font-medium cursor-pointer",
+                      "rounded-xl border p-3 text-left transition-all cursor-pointer",
                       batchMode === "separate"
-                        ? "bg-blue-700 text-white"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 ring-1 ring-blue-600"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                     )}
                   >
-                    Each File = 1 Candidate
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                      Each File = 1 Candidate
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Best for batch uploading multiple different resumes.
+                    </p>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => setBatchMode("combined")}
                     className={cn(
-                      "rounded-full px-3 py-1 text-xs font-medium cursor-pointer",
+                      "rounded-xl border p-3 text-left transition-all cursor-pointer",
                       batchMode === "combined"
-                        ? "bg-blue-700 text-white"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 ring-1 ring-blue-600"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                     )}
                   >
-                    Combine as 1 Multi-Page CV
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                      Combine as 1 Multi-Page CV
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Merge multiple photos of one candidate&apos;s resume.
+                    </p>
                   </button>
                 </div>
-
-                <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoEnhance}
-                    onChange={(e) => setAutoEnhance(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                  Auto-enhance images
-                </label>
               </div>
             </CardContent>
           </Card>
 
           {/* Staged Preview & OCR Queue */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 min-w-0 space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center justify-between">
                   <span>Staged Documents</span>
-                  <Badge>{stagedItems.length} files</Badge>
+                  <Badge className="tabular-nums">{stagedItems.length} files</Badge>
                 </CardTitle>
                 <CardDescription>
-                  Preview, crop, or rotate before running extraction
+                  Crop or enhance pages before starting OCR extraction
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {stagedItems.length === 0 ? (
-                  <p className="text-xs text-slate-500 text-center py-6">
+                  <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-7 text-center text-xs text-slate-500">
                     No files staged yet.
-                  </p>
+                  </div>
                 ) : (
                   <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
                     {stagedItems.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 flex items-center gap-3"
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 flex items-center gap-3 bg-slate-50/40 dark:bg-slate-950/30"
                       >
                         {item.pages[0] ? (
                           <img
                             src={item.pages[0].imageDataUrl}
                             alt={item.fileName}
-                            className="h-14 w-11 rounded object-cover border border-slate-200 shrink-0"
+                            className="h-14 w-11 rounded-lg object-cover border border-slate-200 shrink-0"
                           />
                         ) : (
-                          <div className="h-14 w-11 rounded bg-slate-100 flex items-center justify-center shrink-0">
+                          <div className="h-14 w-11 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
                             <FileText className="h-5 w-5 text-slate-400" />
                           </div>
                         )}
@@ -411,7 +386,7 @@ export default function UploadCVPage() {
                           <p className="text-xs font-semibold truncate text-slate-900 dark:text-white">
                             {item.fileName}
                           </p>
-                          <div className="flex items-center gap-1.5 mt-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <Badge variant="secondary" className="text-[10px]">
                               {item.sourceType === "pdf" ? (
                                 <>
@@ -428,7 +403,7 @@ export default function UploadCVPage() {
                             </span>
                             {item.preExtractedText && (
                               <Badge variant="success" className="text-[10px]">
-                                Text Layer Ready
+                                Text Layer
                               </Badge>
                             )}
                           </div>
@@ -458,6 +433,7 @@ export default function UploadCVPage() {
                             type="button"
                             size="sm"
                             variant="ghost"
+                            aria-label={`Remove ${item.fileName}`}
                             onClick={() =>
                               setStagedItems((prev) =>
                                 prev.filter((x) => x.id !== item.id)
@@ -498,7 +474,7 @@ export default function UploadCVPage() {
                   {trackedJobs.map((job) => (
                     <div
                       key={job.id}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2"
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2"
                     >
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold truncate max-w-[70%]">
@@ -547,4 +523,3 @@ export default function UploadCVPage() {
     </div>
   );
 }
-

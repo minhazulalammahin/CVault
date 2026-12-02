@@ -16,6 +16,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import { AvatarInitials } from "@/components/ui/avatar-initials";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -112,9 +113,15 @@ export default function CandidatesPage() {
 
       if (eduFilter !== "all") {
         const eduLower = c.education.toLowerCase();
-        if (eduFilter === "bachelors" && !/b\.?sc|b\.?tech|bachelor|bba|b\.?a\b/i.test(eduLower))
+        if (
+          eduFilter === "bachelors" &&
+          !/b\.?sc|b\.?tech|bachelor|bba|b\.?a\b/i.test(eduLower)
+        )
           return false;
-        if (eduFilter === "masters" && !/m\.?sc|m\.?tech|master|mba/i.test(eduLower))
+        if (
+          eduFilter === "masters" &&
+          !/m\.?sc|m\.?tech|master|mba/i.test(eduLower)
+        )
           return false;
         if (eduFilter === "phd" && !/ph\.?d|doctor/i.test(eduLower))
           return false;
@@ -154,8 +161,7 @@ export default function CandidatesPage() {
       } else if (sortBy === "candidateId") {
         cmp = a.candidateId.localeCompare(b.candidateId);
       } else {
-        cmp =
-          new Date(a.scanDate).getTime() - new Date(b.scanDate).getTime();
+        cmp = new Date(a.scanDate).getTime() - new Date(b.scanDate).getTime();
       }
       return sortDir === "asc" ? cmp : -cmp;
     });
@@ -287,7 +293,7 @@ export default function CandidatesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
             <Users className="h-6 w-6 text-blue-600" />
             Candidates Directory
           </h1>
@@ -295,7 +301,7 @@ export default function CandidatesPage() {
             {candidates.length} total candidates •{" "}
             {duplicateIds.size > 0
               ? `${duplicateIds.size} potential duplicate records flagged`
-              : "No duplicate email/phone conflicts"}
+              : "Zero duplicate email or phone conflicts"}
           </p>
         </div>
 
@@ -324,23 +330,23 @@ export default function CandidatesPage() {
       {/* Filters & Search Toolbar */}
       <Card>
         <CardHeader className="pb-4 space-y-3">
-          <div className="flex flex-col md:flex-row gap-3">
+          <div className="flex flex-col lg:flex-row gap-3">
             <div className="relative flex-1">
-              <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+              <Search className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name, ID, email, phone, skills, university..."
-                className="pl-9"
+                className="pl-10"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter by status"
-                className="h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
+                className="h-10 w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
               >
                 <option value="all">All Statuses</option>
                 {STATUS_OPTIONS.map((s) => (
@@ -354,7 +360,7 @@ export default function CandidatesPage() {
                 value={skillFilter}
                 onChange={(e) => setSkillFilter(e.target.value)}
                 aria-label="Filter by technical skill"
-                className="h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium max-w-[160px]"
+                className="h-10 w-full sm:w-auto sm:max-w-[160px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
               >
                 <option value="all">All Skills</option>
                 {availableSkills.map((sk) => (
@@ -368,7 +374,7 @@ export default function CandidatesPage() {
                 value={eduFilter}
                 onChange={(e) => setEduFilter(e.target.value)}
                 aria-label="Filter by education"
-                className="h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
+                className="h-10 w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
               >
                 <option value="all">All Education</option>
                 <option value="bachelors">Bachelor&apos;s</option>
@@ -381,7 +387,7 @@ export default function CandidatesPage() {
                 value={expFilter}
                 onChange={(e) => setExpFilter(e.target.value)}
                 aria-label="Filter by experience"
-                className="h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
+                className="h-10 w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
               >
                 <option value="all">All Experience</option>
                 <option value="fresher">0–1 Years (Fresher)</option>
@@ -394,6 +400,7 @@ export default function CandidatesPage() {
                   type="button"
                   size="sm"
                   variant={duplicatesOnly ? "amber" : "outline"}
+                  className="col-span-2 sm:col-span-1"
                   onClick={() => setDuplicatesOnly((v) => !v)}
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
@@ -403,10 +410,9 @@ export default function CandidatesPage() {
             </div>
           </div>
 
-          {/* Bulk Selection Actions Bar */}
           {selectedIds.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 px-3.5 py-2">
-              <span className="text-xs font-semibold text-blue-900 dark:text-blue-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 px-4 py-2.5">
+              <span className="text-xs font-semibold text-blue-900 dark:text-blue-200 tabular-nums">
                 {selectedIds.size} candidate(s) selected
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -439,66 +445,219 @@ export default function CandidatesPage() {
                 : "No candidates match your current search/filter criteria."}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="py-3 pr-3 w-8">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all filtered candidates"
-                        checked={
-                          filteredCandidates.length > 0 &&
-                          filteredCandidates.every((c) =>
-                            selectedIds.has(c.candidateId)
-                          )
-                        }
-                        onChange={toggleSelectAll}
-                        className="rounded border-slate-300"
-                      />
-                    </th>
-                    <th className="py-3 pr-4">
-                      <button
-                        type="button"
-                        onClick={() => toggleSort("candidateId")}
-                        className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 cursor-pointer"
-                      >
-                        ID <ArrowUpDown className="h-3 w-3" />
-                      </button>
-                    </th>
-                    <th className="py-3 px-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleSort("fullName")}
-                        className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 cursor-pointer"
-                      >
-                        Candidate <ArrowUpDown className="h-3 w-3" />
-                      </button>
-                    </th>
-                    <th className="py-3 px-3">Skills</th>
-                    <th className="py-3 px-3">Education</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleSort("scanDate")}
-                        className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 cursor-pointer"
-                      >
-                        Scan Date <ArrowUpDown className="h-3 w-3" />
-                      </button>
-                    </th>
-                    <th className="py-3 pl-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredCandidates.map((cand) => {
-                    const isDup = duplicateIds.has(cand.candidateId);
-                    return (
-                      <tr
-                        key={cand.candidateId}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
-                      >
-                        <td className="py-3 pr-3">
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+                    <tr>
+                      <th className="py-3 pl-3 pr-2 w-9 rounded-tl-lg">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all filtered candidates"
+                          checked={
+                            filteredCandidates.length > 0 &&
+                            filteredCandidates.every((c) =>
+                              selectedIds.has(c.candidateId)
+                            )
+                          }
+                          onChange={toggleSelectAll}
+                          className="rounded border-slate-300"
+                        />
+                      </th>
+                      <th className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("candidateId")}
+                          className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 cursor-pointer"
+                        >
+                          ID <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("fullName")}
+                          className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 cursor-pointer"
+                        >
+                          Candidate <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-3">Skills</th>
+                      <th className="py-3 px-3">Education</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("scanDate")}
+                          className="inline-flex items-center gap-1 font-semibold hover:text-slate-900 cursor-pointer"
+                        >
+                          Scan Date <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 pl-3 pr-3 text-right rounded-tr-lg">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {filteredCandidates.map((cand) => {
+                      const isDup = duplicateIds.has(cand.candidateId);
+                      return (
+                        <tr
+                          key={cand.candidateId}
+                          className="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          <td className="py-3.5 pl-3 pr-2">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${cand.fullName}`}
+                              checked={selectedIds.has(cand.candidateId)}
+                              onChange={() => toggleSelectOne(cand.candidateId)}
+                              className="rounded border-slate-300"
+                            />
+                          </td>
+                          <td className="py-3.5 px-3 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+                            {cand.candidateId}
+                            {isDup && (
+                              <span
+                                title="Duplicate email or phone detected"
+                                className="ml-1.5 inline-flex items-center text-amber-600"
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-3 min-w-[220px]">
+                            <div className="flex items-center gap-2.5">
+                              <AvatarInitials
+                                name={cand.fullName}
+                                seed={cand.candidateId}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <Link
+                                  href={`/candidates/${cand.candidateId}`}
+                                  className="font-semibold text-slate-900 dark:text-white hover:text-blue-700 hover:underline block truncate"
+                                >
+                                  {cand.fullName}
+                                </Link>
+                                <div className="text-xs text-slate-500 truncate max-w-[200px]">
+                                  {cand.email} • {cand.phone}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 max-w-[220px]">
+                            <div className="flex flex-wrap gap-1">
+                              {cand.technicalSkills.slice(0, 3).map((sk) => (
+                                <Badge
+                                  key={sk}
+                                  variant="secondary"
+                                  className="text-[10px] px-1.5 py-0"
+                                >
+                                  {sk}
+                                </Badge>
+                              ))}
+                              {cand.technicalSkills.length > 3 && (
+                                <span className="text-[11px] text-slate-500">
+                                  +{cand.technicalSkills.length - 3}
+                                </span>
+                              )}
+                              {cand.technicalSkills.length === 0 && (
+                                <span className="text-xs text-slate-400">
+                                  Not Found
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 text-xs max-w-[190px]">
+                            <div className="truncate font-medium">
+                              {cand.education}
+                            </div>
+                            <div className="truncate text-slate-500">
+                              {cand.university}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <div className="flex flex-col gap-1.5 items-start">
+                              <select
+                                value={cand.status}
+                                aria-label={`Change status for ${cand.fullName}`}
+                                onChange={(e) =>
+                                  updateCandidateStatus(
+                                    cand.candidateId,
+                                    e.target.value as CandidateStatus
+                                  )
+                                }
+                                className="h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                              >
+                                {STATUS_OPTIONS.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                              <div className="flex items-center gap-1">
+                                <StatusBadge status={cand.status} />
+                                <ReviewStateBadge state={cand.reviewState} />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 text-xs text-slate-500 whitespace-nowrap tabular-nums">
+                            {formatDisplayDate(cand.scanDate)}
+                          </td>
+                          <td className="py-3.5 pl-3 pr-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                asChild
+                                size="sm"
+                                variant="ghost"
+                                title="View profile"
+                              >
+                                <Link href={`/candidates/${cand.candidateId}`}>
+                                  <Eye className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                              <Button
+                                asChild
+                                size="sm"
+                                variant="ghost"
+                                title="Review / Edit"
+                              >
+                                <Link href={`/review?id=${cand.candidateId}`}>
+                                  <Edit3 className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                title="Delete candidate"
+                                onClick={() => setDeleteTarget(cand)}
+                              >
+                                <Trash2 className="h-4 w-4 text-red-600" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="md:hidden space-y-3">
+                {filteredCandidates.map((cand) => {
+                  const isDup = duplicateIds.has(cand.candidateId);
+                  return (
+                    <div
+                      key={cand.candidateId}
+                      className="rounded-xl border border-slate-200/90 dark:border-slate-800 p-3.5 space-y-3 bg-white dark:bg-slate-900"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <input
                             type="checkbox"
                             aria-label={`Select ${cand.fullName}`}
@@ -506,117 +665,72 @@ export default function CandidatesPage() {
                             onChange={() => toggleSelectOne(cand.candidateId)}
                             className="rounded border-slate-300"
                           />
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">
-                          {cand.candidateId}
-                          {isDup && (
-                            <span
-                              title="Duplicate email or phone detected"
-                              className="ml-1.5 inline-flex items-center text-amber-600"
-                            >
-                              <AlertTriangle className="h-3.5 w-3.5" />
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 min-w-[200px]">
-                          <Link
-                            href={`/candidates/${cand.candidateId}`}
-                            className="font-semibold text-slate-900 dark:text-white hover:underline block"
-                          >
-                            {cand.fullName}
-                          </Link>
-                          <div className="text-xs text-slate-500 truncate max-w-[220px]">
-                            {cand.email} • {cand.phone}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 max-w-[220px]">
-                          <div className="flex flex-wrap gap-1">
-                            {cand.technicalSkills.slice(0, 3).map((sk) => (
-                              <Badge
-                                key={sk}
-                                variant="secondary"
-                                className="text-[10px] px-1.5 py-0"
-                              >
-                                {sk}
-                              </Badge>
-                            ))}
-                            {cand.technicalSkills.length > 3 && (
-                              <span className="text-[11px] text-slate-500">
-                                +{cand.technicalSkills.length - 3}
+                          <AvatarInitials
+                            name={cand.fullName}
+                            seed={cand.candidateId}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                                {cand.candidateId}
                               </span>
-                            )}
-                            {cand.technicalSkills.length === 0 && (
-                              <span className="text-xs text-slate-400">
-                                Not Found
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-xs max-w-[190px]">
-                          <div className="truncate font-medium">
-                            {cand.education}
-                          </div>
-                          <div className="truncate text-slate-500">
-                            {cand.university}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="flex flex-col gap-1 items-start">
-                            <select
-                              value={cand.status}
-                              aria-label={`Change status for ${cand.fullName}`}
-                              onChange={(e) =>
-                                updateCandidateStatus(
-                                  cand.candidateId,
-                                  e.target.value as CandidateStatus
-                                )
-                              }
-                              className="h-7 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs"
-                            >
-                              {STATUS_OPTIONS.map((st) => (
-                                <option key={st} value={st}>
-                                  {st}
-                                </option>
-                              ))}
-                            </select>
-                            <div className="flex items-center gap-1">
-                              <StatusBadge status={cand.status} />
-                              <ReviewStateBadge state={cand.reviewState} />
+                              {isDup && (
+                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                              )}
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
-                          {formatDisplayDate(cand.scanDate)}
-                        </td>
-                        <td className="py-3 pl-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <Button asChild size="sm" variant="ghost" title="View profile">
-                              <Link href={`/candidates/${cand.candidateId}`}>
-                                <Eye className="h-4 w-4" />
-                              </Link>
-                            </Button>
-                            <Button asChild size="sm" variant="ghost" title="Review / Edit">
-                              <Link href={`/review?id=${cand.candidateId}`}>
-                                <Edit3 className="h-4 w-4" />
-                              </Link>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              title="Delete candidate"
-                              onClick={() => setDeleteTarget(cand)}
+                            <Link
+                              href={`/candidates/${cand.candidateId}`}
+                              className="font-semibold text-sm text-slate-900 dark:text-white truncate block"
                             >
-                              <Trash2 className="h-4 w-4 text-red-600" />
-                            </Button>
+                              {cand.fullName}
+                            </Link>
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <StatusBadge status={cand.status} />
+                      </div>
+
+                      <div className="text-xs text-slate-500 space-y-0.5">
+                        <p className="truncate">{cand.email} • {cand.phone}</p>
+                        <p className="truncate">{cand.education}</p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {cand.technicalSkills.slice(0, 4).map((sk) => (
+                          <Badge key={sk} variant="secondary" className="text-[10px]">
+                            {sk}
+                          </Badge>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <ReviewStateBadge state={cand.reviewState} />
+                        <div className="flex items-center gap-1">
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={`/candidates/${cand.candidateId}`}>
+                              View
+                            </Link>
+                          </Button>
+                          <Button asChild size="sm" variant="secondary">
+                            <Link href={`/review?id=${cand.candidateId}`}>
+                              Edit
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDeleteTarget(cand)}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-600" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -688,7 +802,7 @@ export default function CandidatesPage() {
                 setManualForm((f) => ({ ...f, fullName: e.target.value }))
               }
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 placeholder="Email"
                 value={manualForm.email}
@@ -714,7 +828,7 @@ export default function CandidatesPage() {
                 }))
               }
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 placeholder="Education (e.g. B.Sc. in CSE)"
                 value={manualForm.education}
@@ -753,4 +867,3 @@ export default function CandidatesPage() {
     </div>
   );
 }
-

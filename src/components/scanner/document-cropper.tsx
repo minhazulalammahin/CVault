@@ -136,8 +136,8 @@ export function DocumentCropper({
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {detecting
-              ? "Detecting document boundaries..."
-              : "Drag the 4 corner handles to adjust document edges if needed."}
+              ? "Auto-detecting page edges..."
+              : "Drag any of the 4 blue corner handles to fine-tune the document crop."}
           </p>
         </div>
 
@@ -172,10 +172,10 @@ export function DocumentCropper({
       </div>
 
       {/* Interactive Crop Canvas */}
-      <div className="relative mx-auto flex items-center justify-center rounded-xl bg-slate-950 p-3 overflow-hidden">
+      <div className="relative mx-auto w-full max-w-full flex items-center justify-center rounded-2xl bg-slate-950 p-5 sm:p-6 overflow-auto border border-slate-800">
         <div
           ref={containerRef}
-          className="relative inline-block max-h-[55vh] select-none touch-none"
+          className="relative inline-block max-w-full select-none touch-none"
           style={{
             transform: `rotate(${rotationDeg}deg)`,
             transition: "transform 180ms ease",
@@ -185,14 +185,16 @@ export function DocumentCropper({
             src={sourceDataUrl}
             alt="Document preview for boundary adjustment"
             className={cn(
-              "block max-h-[52vh] w-auto max-w-full rounded-md object-contain pointer-events-none",
+              "block w-auto max-w-full rounded-md object-contain pointer-events-none",
+              rotationDeg % 180 !== 0
+                ? "max-h-[42vh] max-w-[42vh]"
+                : "max-h-[52vh]",
               filter === "grayscale" && "grayscale",
               filter === "bw" && "grayscale contrast-200 brightness-110",
               filter === "enhanced" && "contrast-125 brightness-105"
             )}
           />
 
-          {/* SVG Polygon Overlay */}
           <svg
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
@@ -201,13 +203,12 @@ export function DocumentCropper({
             <polygon
               points={polygonPoints}
               fill="rgba(37, 99, 235, 0.14)"
-              stroke="#3b82f6"
+              stroke="#60a5fa"
               strokeWidth="0.7"
               strokeLinejoin="round"
             />
           </svg>
 
-          {/* 4 Draggable Corner Handles */}
           {corners.map((pt, idx) => (
             <button
               key={idx}
@@ -221,7 +222,7 @@ export function DocumentCropper({
                 left: `${pt.x * 100}%`,
                 top: `${pt.y * 100}%`,
               }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 h-7 w-7 rounded-full border-2 border-white bg-blue-600/90 shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
+              className="absolute -translate-x-1/2 -translate-y-1/2 h-7 w-7 rounded-full border-2 border-white bg-blue-600 shadow-lg flex items-center justify-center cursor-grab active:cursor-grabbing active:scale-110 transition-transform touch-none"
             >
               <span className="h-2 w-2 rounded-full bg-white" />
             </button>
@@ -229,11 +230,11 @@ export function DocumentCropper({
         </div>
       </div>
 
-      {/* Filter Selector */}
+      {/* Filter Selector & Action Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-medium text-slate-600 dark:text-slate-400 mr-1 flex items-center gap-1">
-            <Wand2 className="h-3.5 w-3.5" /> Enhancement:
+            <Wand2 className="h-3.5 w-3.5" /> Filter:
           </span>
           {filterModes.map((m) => (
             <button
@@ -241,10 +242,10 @@ export function DocumentCropper({
               type="button"
               onClick={() => setFilter(m.id)}
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
+                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                 filter === m.id
-                  ? "bg-blue-700 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                  ? "bg-blue-700 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               )}
             >
               {m.label}
@@ -256,11 +257,7 @@ export function DocumentCropper({
           <Button type="button" variant="outline" onClick={onCancel}>
             <X className="h-4 w-4" /> Cancel
           </Button>
-          <Button
-            type="button"
-            onClick={handleApply}
-            disabled={processing}
-          >
+          <Button type="button" onClick={handleApply} disabled={processing}>
             {processing ? (
               <>
                 <Sparkles className="h-4 w-4 animate-spin" /> Enhancing...
@@ -276,4 +273,3 @@ export function DocumentCropper({
     </div>
   );
 }
-

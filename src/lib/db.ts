@@ -1,5 +1,4 @@
 import Dexie, { type EntityTable } from "dexie";
-import { createSampleCandidates } from "@/lib/sample-data";
 import type {
   AppSettings,
   CandidateDocumentStore,
@@ -212,6 +211,49 @@ export async function exportFullBackup(): Promise<FullBackupPayload> {
   };
 }
 
+const VALID_STATUSES = new Set<CandidateStatus>([
+  "Pending",
+  "Shortlisted",
+  "Rejected",
+  "Interview Scheduled",
+  "Selected",
+]);
+
+function sanitizeImportedCandidate(
+  raw: CandidateRecord
+): Omit<CandidateRecord, "id"> {
+  if (
+    !raw ||
+    typeof raw.candidateId !== "string" ||
+    typeof raw.fullName !== "string"
+  ) {
+    throw new Error("Backup contains a malformed candidate record.");
+  }
+
+  return {
+    ...raw,
+    candidateId: raw.candidateId.trim().slice(0, 40),
+    batchLabel: String(raw.batchLabel || "Imported Backup").slice(0, 120),
+    fullName: raw.fullName.trim().slice(0, 160) || "Not Found",
+    email: String(raw.email || "Not Found").slice(0, 160),
+    phone: String(raw.phone || "Not Found").slice(0, 60),
+    technicalSkills: Array.isArray(raw.technicalSkills)
+      ? raw.technicalSkills.map((s) => String(s).trim()).filter(Boolean)
+      : [],
+    softSkills: Array.isArray(raw.softSkills)
+      ? raw.softSkills.map((s) => String(s).trim()).filter(Boolean)
+      : [],
+    status: VALID_STATUSES.has(raw.status) ? raw.status : "Pending",
+    reviewState: raw.reviewState === "Approved" ? "Approved" : "Needs Review",
+    rawOcrText: String(raw.rawOcrText || ""),
+    ocrConfidence: Number.isFinite(raw.ocrConfidence)
+      ? Math.max(0, Math.min(100, raw.ocrConfidence))
+      : 0,
+    scanDate: raw.scanDate || new Date().toISOString(),
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+  };
+}
+
 export async function importFullBackup(
   payload: FullBackupPayload,
   mode: "replace" | "merge" = "merge"
@@ -220,6 +262,7 @@ export async function importFullBackup(
     throw new Error("Invalid backup file format.");
   }
 
+  const sanitizedCandidates = payload.candidates.map(sanitizeImportedCandidate);
   let importedCandidates = 0;
 
   await db.transaction(
@@ -240,14 +283,11 @@ export async function importFullBackup(
         (payload.documents || []).map((d) => [d.candidateId, d])
       );
 
-      for (const cand of payload.candidates) {
+      for (const candRest of sanitizedCandidates) {
         const existing = await db.candidates
           .where("candidateId")
-          .equals(cand.candidateId)
+          .equals(candRest.candidateId)
           .first();
-
-        const { id: _ignoreId, ...candRest } = cand;
-        void _ignoreId;
 
         if (existing) {
           if (mode === "replace") {
@@ -256,7 +296,7 @@ export async function importFullBackup(
             // Merge without overwriting IDs: assign fresh sequential ID
             const newId = await generateNextCandidateId();
             await db.candidates.add({ ...candRest, candidateId: newId });
-            const doc = docsByCandId.get(cand.candidateId);
+            const doc = docsByCandId.get(candRest.candidateId);
             if (doc) {
               const { id: _docId, ...docRest } = doc;
               void _docId;
@@ -265,7 +305,7 @@ export async function importFullBackup(
           }
         } else {
           await db.candidates.add(candRest);
-          const doc = docsByCandId.get(cand.candidateId);
+          const doc = docsByCandId.get(candRest.candidateId);
           if (doc) {
             const { id: _docId, ...docRest } = doc;
             void _docId;
@@ -290,57 +330,6 @@ export async function importFullBackup(
   );
 
   return { importedCandidates };
-}
-
-export async function loadSampleDataset(): Promise<number> {
-  const samples = createSampleCandidates();
-  let added = 0;
-  for (const sample of samples) {
-    const candidateId = await generateNextCandidateId();
-    // Generate a clean SVG-based preview page so sample candidates also have viewable CV documents
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1050" viewBox="0 0 800 1050">
-      <rect width="800" height="1050" fill="#ffffff"/>
-      <rect x="0" y="0" width="800" height="130" fill="#1e40af"/>
-      <text x="48" y="64" font-family="Arial, sans-serif" font-size="32" font-weight="bold" fill="#ffffff">${sample.fullName}</text>
-      <text x="48" y="98" font-family="Arial, sans-serif" font-size="16" fill="#dbeafe">${sample.email}  |  ${sample.phone}  |  ${sample.address}</text>
-      <text x="48" y="185" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1e3a8a">EDUCATION</text>
-      <text x="48" y="215" font-family="Arial, sans-serif" font-size="15" fill="#334155">${sample.education}</text>
-      <text x="48" y="240" font-family="Arial, sans-serif" font-size="14" fill="#64748b">${sample.university}</text>
-      <text x="48" y="300" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1e3a8a">TECHNICAL SKILLS</text>
-      <text x="48" y="330" font-family="Arial, sans-serif" font-size="14" fill="#334155">${sample.technicalSkills.join(", ")}</text>
-      <text x="48" y="390" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1e3a8a">EXPERIENCE</text>
-      <text x="48" y="420" font-family="Arial, sans-serif" font-size="14" fill="#334155">${sample.experience.slice(0, 88)}</text>
-      <text x="48" y="480" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1e3a8a">PROJECTS</text>
-      <text x="48" y="510" font-family="Arial, sans-serif" font-size="14" fill="#334155">${sample.projects.slice(0, 88)}</text>
-    </svg>`;
-    const dataUrl = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-
-    await saveCandidateWithDocuments({
-      candidate: { ...sample, candidateId },
-      pages: [
-        {
-          id: `${candidateId}-p1`,
-          pageNumber: 1,
-          mimeType: "image/svg+xml",
-          imageDataUrl: dataUrl,
-          sourceType: sample.sourceType === "pdf" ? "pdf" : "image",
-          sourceFileName: `${candidateId}.svg`,
-        },
-      ],
-    });
-    await recordScanHistory({
-      scanJobId: `sample-${candidateId}`,
-      candidateId,
-      candidateName: sample.fullName,
-      sourceType: sample.sourceType === "pdf" ? "pdf" : "image",
-      pageCount: sample.pageCount,
-      ocrConfidence: sample.ocrConfidence,
-      status: sample.reviewState,
-      createdAt: sample.scanDate,
-    });
-    added++;
-  }
-  return added;
 }
 
 export async function clearAllDatabaseData(): Promise<void> {

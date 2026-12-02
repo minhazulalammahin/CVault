@@ -33,7 +33,7 @@ import { Progress } from "@/components/ui/progress";
 import { useScanQueue } from "@/context/scan-queue-context";
 import { getSettings } from "@/lib/db";
 import { processScannedImage } from "@/lib/image-processor";
-import { fileToDataUrl, generateLocalId } from "@/lib/utils";
+import { cn, fileToDataUrl, generateLocalId } from "@/lib/utils";
 import type { DocumentPage } from "@/types/candidate";
 
 interface QueuedCandidateBatch {
@@ -61,11 +61,8 @@ export default function ScanCVPage() {
   const [torchOn, setTorchOn] = useState(false);
   const [autoEnhance, setAutoEnhance] = useState(true);
 
-  // Active candidate pages being captured right now
   const [currentPages, setCurrentPages] = useState<DocumentPage[]>([]);
-  // Pending crop editor state
   const [pendingCropUrl, setPendingCropUrl] = useState<string | null>(null);
-  // Batch queue of multiple physical candidates scanned at an event
   const [batchCandidates, setBatchCandidates] = useState<QueuedCandidateBatch[]>(
     []
   );
@@ -103,7 +100,7 @@ export default function ScanCVPage() {
       ) {
         setCameraState("unavailable");
         setCameraError(
-          "Live camera API requires a modern browser over HTTPS (or localhost). You can still use the Native Camera / Gallery fallback below."
+          "Live camera API requires a modern browser over HTTPS (or localhost). Use the Native Camera / Photo button below as an instant fallback."
         );
         return;
       }
@@ -127,7 +124,6 @@ export default function ScanCVPage() {
           await videoRef.current.play().catch(() => {});
         }
 
-        // Check torch capability on mobile rear cameras
         const track = stream.getVideoTracks()[0];
         const caps =
           track && typeof track.getCapabilities === "function"
@@ -142,12 +138,12 @@ export default function ScanCVPage() {
         if (name === "NotAllowedError" || name === "PermissionDeniedError") {
           setCameraState("denied");
           setCameraError(
-            "Camera permission was denied. Please allow camera access in your browser site settings, or use the Native Camera / Photo button below."
+            "Camera permission was denied. Allow camera access in your browser site settings, or use the Native Camera / Photo button below."
           );
         } else {
           setCameraState("unavailable");
           setCameraError(
-            "No live camera could be started on this device/browser. Use the Native Camera / Photo Capture button below to snap or pick a CV image."
+            "No live camera could be started on this device. Use the Native Camera / Photo button below to snap or pick a CV photo."
           );
         }
       }
@@ -201,6 +197,16 @@ export default function ScanCVPage() {
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|bmp)$/i.test(file.name)) {
+      setCameraError("Please select a valid image file (JPG, PNG, or WEBP).");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setCameraError("Selected image exceeds the 25 MB file size limit.");
+      e.target.value = "";
+      return;
+    }
     const dataUrl = await fileToDataUrl(file);
     setPendingCropUrl(dataUrl);
     e.target.value = "";
@@ -301,25 +307,33 @@ export default function ScanCVPage() {
   };
 
   const trackedJobs = jobs.filter((j) => submittedJobIds.includes(j.id));
+  const currentStep = pendingCropUrl
+    ? 2
+    : trackedJobs.some((j) => j.status === "processing" || j.status === "completed")
+      ? 3
+      : 1;
 
   return (
     <div className="space-y-6">
+      {/* Header + Event Batch Input */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Camera className="h-6 w-6 text-blue-600" />
             CV Camera Scanner
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Capture physical CVs with automatic document boundary detection, multi-page support, and batch queueing.
+            Capture physical CVs with auto boundary detection, perspective crop, and rapid event batch queueing.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Input
             value={batchLabel}
             onChange={(e) => setBatchLabel(e.target.value)}
             placeholder="Event / Batch Label"
-            className="w-48 h-9 text-xs"
+            aria-label="Event or batch label"
+            className="w-full sm:w-48 h-9 text-xs"
           />
           <Button
             type="button"
@@ -340,6 +354,47 @@ export default function ScanCVPage() {
         </div>
       </div>
 
+      {/* 3-Step Workflow Indicator */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {[
+          { step: 1, title: "1. Capture Pages", desc: "Live camera or gallery" },
+          { step: 2, title: "2. Edge & Enhance", desc: "Auto boundary & contrast" },
+          { step: 3, title: "3. OCR & Review", desc: "Extract & verify fields" },
+        ].map((item) => {
+          const active = currentStep === item.step;
+          const done = currentStep > item.step;
+          return (
+            <div
+              key={item.step}
+              className={cn(
+                "rounded-xl border px-3 py-2.5 transition-colors",
+                active
+                  ? "border-blue-600/70 bg-blue-50/70 dark:bg-blue-950/40"
+                  : done
+                    ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+                    : "border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900"
+              )}
+            >
+              <p
+                className={cn(
+                  "text-xs font-semibold truncate",
+                  active
+                    ? "text-blue-800 dark:text-blue-200"
+                    : done
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-slate-700 dark:text-slate-300"
+                )}
+              >
+                {item.title}
+              </p>
+              <p className="text-[11px] text-slate-500 hidden sm:block truncate">
+                {item.desc}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
       {/* Interactive Document Cropper Step */}
       {pendingCropUrl ? (
         <Card>
@@ -350,7 +405,7 @@ export default function ScanCVPage() {
               onCancel={() => setPendingCropUrl(null)}
               onConfirm={handleCropConfirmed}
             />
-            <div className="flex justify-end">
+            <div className="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-3">
               <Button
                 type="button"
                 variant="ghost"
@@ -366,14 +421,21 @@ export default function ScanCVPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Live Camera Viewport */}
           <Card className="lg:col-span-7 overflow-hidden">
-            <CardHeader className="pb-3 flex-row items-center justify-between space-y-0">
+            <CardHeader className="pb-3 flex-row items-center justify-between space-y-0 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Camera className="h-4 w-4 text-blue-600" />
-                  Live Camera Preview
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      cameraState === "active"
+                        ? "bg-emerald-500 animate-pulse"
+                        : "bg-slate-400"
+                    )}
+                  />
+                  Live Camera Viewfinder
                 </CardTitle>
                 <CardDescription>
-                  Align the paper CV inside the blue frame for crisp OCR
+                  Hold steady over well-lit paper CV for crisp OCR accuracy
                 </CardDescription>
               </div>
               <div className="flex items-center gap-1.5">
@@ -423,26 +485,42 @@ export default function ScanCVPage() {
                   }
                 />
 
-                {/* Document Alignment Guide Overlay */}
+                {/* Studio Scanner Reticle & Animated Beam */}
                 {cameraState === "active" && (
-                  <div className="pointer-events-none absolute inset-4 sm:inset-8 border-2 border-dashed border-blue-400/80 rounded-xl shadow-[0_0_0_9999px_rgba(2,6,23,0.28)]">
-                    <span className="absolute -top-3 left-4 bg-blue-700 text-white text-[10px] font-semibold px-2 py-0.5 rounded">
-                      Align A4 / Letter CV Here
-                    </span>
+                  <div className="pointer-events-none absolute inset-5 sm:inset-8 rounded-xl shadow-[0_0_0_9999px_rgba(2,6,23,0.34)]">
+                    {/* 4 Corner Brackets */}
+                    <span className="absolute -top-0.5 -left-0.5 h-7 w-7 border-t-[3px] border-l-[3px] border-blue-400 rounded-tl-lg" />
+                    <span className="absolute -top-0.5 -right-0.5 h-7 w-7 border-t-[3px] border-r-[3px] border-blue-400 rounded-tr-lg" />
+                    <span className="absolute -bottom-0.5 -left-0.5 h-7 w-7 border-b-[3px] border-l-[3px] border-blue-400 rounded-bl-lg" />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-7 w-7 border-b-[3px] border-r-[3px] border-blue-400 rounded-br-lg" />
+                    {/* Subtle Scan Beam */}
+                    <div className="animate-scan-beam absolute inset-x-3 h-0.5 bg-gradient-to-r from-transparent via-blue-400/90 to-transparent" />
+                    <div className="absolute top-3 left-1/2 -translate-x-1/2 max-w-[90%] text-center rounded-full bg-slate-950/70 backdrop-blur-xs px-3 py-1 text-[11px] font-medium text-blue-100 border border-white/15">
+                      Align A4 / Letter CV within corners
+                    </div>
                   </div>
                 )}
 
                 {cameraState === "requesting" && (
-                  <div className="text-center text-white space-y-2 p-6">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-blue-400" />
-                    <p className="text-sm">Requesting camera access...</p>
+                  <div className="text-center text-white space-y-2.5 p-6">
+                    <Loader2 className="h-9 w-9 animate-spin mx-auto text-blue-400" />
+                    <p className="text-sm font-medium">Starting device camera...</p>
                   </div>
                 )}
 
                 {(cameraState === "denied" || cameraState === "unavailable") && (
                   <div className="text-center text-slate-200 max-w-md p-6 space-y-4">
-                    <AlertCircle className="h-10 w-10 mx-auto text-amber-400" />
-                    <p className="text-sm leading-relaxed">{cameraError}</p>
+                    <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+                      <AlertCircle className="h-6 w-6 text-amber-400" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-white">
+                        Live Camera Unavailable
+                      </p>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {cameraError}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap justify-center gap-2">
                       <Button
                         type="button"
@@ -457,32 +535,32 @@ export default function ScanCVPage() {
                         variant="secondary"
                         onClick={() => fallbackInputRef.current?.click()}
                       >
-                        <Camera className="h-4 w-4" /> Open Device Camera / Photo
+                        <Camera className="h-4 w-4" /> Use Native Camera / Photo
                       </Button>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Capture Action Bar */}
-              <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              {/* Studio Shutter Control Bar */}
+              <div className="p-4 sm:px-6 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={autoEnhance}
                     onChange={(e) => setAutoEnhance(e.target.checked)}
-                    className="rounded border-slate-300"
+                    className="rounded border-slate-300 text-blue-600"
                   />
-                  Auto-enhance document contrast
+                  Auto-enhance contrast
                 </label>
 
-                <div className="flex items-center gap-2 ml-auto">
+                <div className="flex items-center gap-3 ml-auto">
                   <Button
                     type="button"
                     size="lg"
                     disabled={cameraState !== "active"}
                     onClick={captureFrameFromVideo}
-                    className="rounded-full px-6"
+                    className="rounded-full px-6 shadow-md"
                   >
                     <Scan className="h-4 w-4" /> Capture CV Page
                   </Button>
@@ -492,46 +570,48 @@ export default function ScanCVPage() {
           </Card>
 
           {/* Right Column: Current Multi-Page Candidate + Batch Queue */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 min-w-0 space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center justify-between">
                   <span>Current Candidate Pages</span>
-                  <Badge variant="default">
+                  <Badge variant="default" className="tabular-nums">
                     {currentPages.length} {currentPages.length === 1 ? "Page" : "Pages"}
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  Capture 1 or more pages for this candidate, then process or queue for batch scanning.
+                  Capture 1 or more pages for a candidate, then process or stage for batch scanning.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {currentPages.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500">
-                    No pages captured yet for this candidate. Click{" "}
-                    <strong>Capture CV Page</strong> or{" "}
-                    <strong>Native Camera / File</strong>.
+                  <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 p-7 text-center text-xs text-slate-500 space-y-1.5">
+                    <Camera className="h-6 w-6 mx-auto text-slate-400" />
+                    <p>No pages captured yet for this candidate.</p>
+                    <p className="text-[11px] text-slate-400">
+                      Click <strong>Capture CV Page</strong> or <strong>Native Camera / File</strong>.
+                    </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {currentPages.map((page) => (
                       <div
                         key={page.id}
-                        className="relative group rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100"
+                        className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 shadow-2xs"
                       >
                         <img
                           src={page.imageDataUrl}
-                          alt={`Page ${page.pageNumber}`}
+                          alt={`Captured CV page ${page.pageNumber}`}
                           className="h-28 w-full object-cover"
                         />
-                        <span className="absolute bottom-1 left-1 rounded bg-slate-900/80 text-white text-[10px] px-1.5 py-0.5">
+                        <span className="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/80 text-white text-[10px] font-medium px-1.5 py-0.5">
                           Page {page.pageNumber}
                         </span>
                         <button
                           type="button"
                           onClick={() => removeCurrentPage(page.id)}
                           aria-label={`Remove page ${page.pageNumber}`}
-                          className="absolute top-1 right-1 rounded-full bg-red-600 text-white p-1 opacity-90 hover:opacity-100 cursor-pointer"
+                          className="absolute top-1.5 right-1.5 rounded-full bg-red-600/95 text-white p-1 shadow-xs hover:bg-red-700 cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -540,7 +620,7 @@ export default function ScanCVPage() {
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-col sm:flex-row gap-2.5">
                   <Button
                     type="button"
                     variant="outline"
@@ -548,7 +628,7 @@ export default function ScanCVPage() {
                     disabled={currentPages.length === 0}
                     onClick={stageCurrentCandidateToBatch}
                   >
-                    <Plus className="h-4 w-4" /> Save &amp; Scan Next Candidate
+                    <Plus className="h-4 w-4" /> Save &amp; Next CV
                   </Button>
                   <Button
                     type="button"
@@ -580,7 +660,7 @@ export default function ScanCVPage() {
                   {batchCandidates.map((bc) => (
                     <div
                       key={bc.id}
-                      className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-xs bg-slate-50/50 dark:bg-slate-950/30"
                     >
                       <div>
                         <p className="font-semibold text-slate-800 dark:text-slate-100">
@@ -592,12 +672,13 @@ export default function ScanCVPage() {
                       </div>
                       <button
                         type="button"
+                        aria-label={`Remove ${bc.label}`}
                         onClick={() =>
                           setBatchCandidates((prev) =>
                             prev.filter((x) => x.id !== bc.id)
                           )
                         }
-                        className="text-red-600 hover:text-red-700 p-1 cursor-pointer"
+                        className="text-red-600 hover:text-red-700 p-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -617,7 +698,7 @@ export default function ScanCVPage() {
                   {trackedJobs.map((job) => (
                     <div
                       key={job.id}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2"
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2"
                     >
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold">{job.label}</span>
@@ -668,4 +749,3 @@ export default function ScanCVPage() {
     </div>
   );
 }
-

@@ -23,6 +23,7 @@ export interface EnqueueCandidatePayload {
   sourceType: "camera" | "image" | "pdf";
   pages: DocumentPage[];
   preExtractedText?: string;
+  perPageTexts?: (string | null)[];
   pdfDataUrl?: string;
   pdfFileName?: string;
   batchLabel?: string;
@@ -47,9 +48,12 @@ const ScanQueueContext = createContext<ScanQueueContextValue>({
 export function ScanQueueProvider({ children }: { children: React.ReactNode }) {
   const [jobs, setJobs] = useState<ScanJob[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
-  const preTextMapRef = useRef<Map<string, { text?: string; batchLabel?: string }>>(
-    new Map()
-  );
+  const preTextMapRef = useRef<
+    Map<
+      string,
+      { text?: string; perPageTexts?: (string | null)[]; batchLabel?: string }
+    >
+  >(new Map());
   const processingRef = useRef(false);
 
   const updateJob = useCallback((id: string, patch: Partial<ScanJob>) => {
@@ -82,15 +86,49 @@ export function ScanQueueProvider({ children }: { children: React.ReactNode }) {
         let ocrConfidence = 98;
 
         if (!rawText) {
-          const images = next.pages.map((p) => p.imageDataUrl);
-          const ocrRes = await runOcrOnImages(images, (pct, statusLabel) => {
-            updateJob(next.id, {
-              progress: Math.max(8, Math.min(92, pct)),
-              progressLabel: statusLabel,
+          const perPage = extra?.perPageTexts;
+          if (perPage && perPage.length === next.pages.length && perPage.some((t) => t !== null)) {
+            const mergedPages: string[] = [];
+            const ocrImages: string[] = [];
+            const ocrSlots: number[] = [];
+
+            perPage.forEach((txt, idx) => {
+              if (txt) {
+                mergedPages[idx] = txt;
+              } else {
+                ocrImages.push(next.pages[idx].imageDataUrl);
+                ocrSlots.push(idx);
+              }
             });
-          });
-          rawText = ocrRes.fullText;
-          ocrConfidence = ocrRes.averageConfidence;
+
+            if (ocrImages.length > 0) {
+              const ocrRes = await runOcrOnImages(ocrImages, (pct, statusLabel) => {
+                updateJob(next.id, {
+                  progress: Math.max(8, Math.min(92, pct)),
+                  progressLabel: statusLabel,
+                });
+              });
+              const ocrParts = ocrRes.fullText.split("\n\n--- Page Break ---\n\n");
+              ocrSlots.forEach((slotIdx, i) => {
+                mergedPages[slotIdx] = ocrParts[i] || "";
+              });
+              ocrConfidence = Math.round(
+                (ocrRes.averageConfidence * ocrSlots.length + 98 * (perPage.length - ocrSlots.length)) /
+                  perPage.length
+              );
+            }
+            rawText = mergedPages.filter(Boolean).join("\n\n--- Page Break ---\n\n");
+          } else {
+            const images = next.pages.map((p) => p.imageDataUrl);
+            const ocrRes = await runOcrOnImages(images, (pct, statusLabel) => {
+              updateJob(next.id, {
+                progress: Math.max(8, Math.min(92, pct)),
+                progressLabel: statusLabel,
+              });
+            });
+            rawText = ocrRes.fullText;
+            ocrConfidence = ocrRes.averageConfidence;
+          }
         }
 
         if (!rawText.trim()) {
@@ -209,6 +247,7 @@ export function ScanQueueProvider({ children }: { children: React.ReactNode }) {
       const id = generateLocalId("scan");
       preTextMapRef.current.set(id, {
         text: item.preExtractedText,
+        perPageTexts: item.perPageTexts,
         batchLabel: item.batchLabel,
       });
       return {

@@ -28,11 +28,11 @@ import { formatDisplayDateTime } from "@/lib/utils";
 
 export default function ScanHistoryPage() {
   const { jobs, clearCompletedJobs, retryJob } = useScanQueue();
-  const history =
-    useLiveQuery(
-      () => db.scanHistory.orderBy("createdAt").reverse().toArray(),
-      []
-    ) ?? [];
+  const history = useLiveQuery(
+    () => db.scanHistory.orderBy("createdAt").reverse().toArray(),
+    [],
+    []
+  );
 
   const clearHistory = async () => {
     await db.scanHistory.clear();
@@ -42,12 +42,12 @@ export default function ScanHistoryPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
             <History className="h-6 w-6 text-blue-600" />
             Scan History &amp; OCR Queue
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Monitor live batch OCR jobs and inspect past CV scan logs.
+            Monitor active batch OCR processing jobs and review historical scan logs.
           </p>
         </div>
 
@@ -78,16 +78,18 @@ export default function ScanHistoryPage() {
             {jobs.map((job) => (
               <div
                 key={job.id}
-                className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-2"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2 bg-slate-50/40 dark:bg-slate-950/30"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-semibold text-sm truncate">
                       {job.label}
                     </span>
-                    <Badge variant="secondary">{job.pages.length}p</Badge>
+                    <Badge variant="secondary" className="shrink-0">
+                      {job.pages.length}p
+                    </Badge>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant={
                         job.status === "completed"
@@ -132,12 +134,12 @@ export default function ScanHistoryPage() {
         <CardHeader>
           <CardTitle className="text-base">Persistent Scan Logs</CardTitle>
           <CardDescription>
-            {history.length} recorded CV scan operations stored offline
+            {history.length} recorded CV scan operations stored locally
           </CardDescription>
         </CardHeader>
         <CardContent>
           {history.length === 0 ? (
-            <div className="py-12 text-center text-sm text-slate-500 space-y-3">
+            <div className="py-14 text-center text-sm text-slate-500 space-y-3">
               <p>No scan history recorded yet.</p>
               <Button asChild size="sm">
                 <Link href="/scan">
@@ -147,26 +149,26 @@ export default function ScanHistoryPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <table className="w-full min-w-[640px] text-sm text-left">
+                <thead className="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
                   <tr>
-                    <th className="py-3 pr-4">Candidate / File</th>
+                    <th className="py-3 pl-3 pr-4">Candidate / File</th>
                     <th className="py-3 px-4">Source</th>
                     <th className="py-3 px-4">Pages</th>
                     <th className="py-3 px-4">OCR Conf.</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Scanned At</th>
-                    <th className="py-3 pl-4 text-right">Action</th>
+                    <th className="py-3 pl-4 pr-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   {history.map((item) => (
                     <tr
                       key={item.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="py-3 pr-4">
-                        <div className="font-medium text-slate-900 dark:text-white">
+                      <td className="py-3.5 pl-3 pr-4">
+                        <div className="font-semibold text-slate-900 dark:text-white">
                           {item.candidateName}
                         </div>
                         {item.candidateId && (
@@ -180,23 +182,25 @@ export default function ScanHistoryPage() {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1 text-xs capitalize text-slate-600 dark:text-slate-300">
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-1.5 text-xs capitalize text-slate-600 dark:text-slate-300">
                           {item.sourceType === "camera" ? (
-                            <Camera className="h-3.5 w-3.5" />
+                            <Camera className="h-3.5 w-3.5 text-blue-600" />
                           ) : item.sourceType === "pdf" ? (
-                            <FileText className="h-3.5 w-3.5" />
+                            <FileText className="h-3.5 w-3.5 text-indigo-600" />
                           ) : (
-                            <ImageIcon className="h-3.5 w-3.5" />
+                            <ImageIcon className="h-3.5 w-3.5 text-sky-600" />
                           )}
                           {item.sourceType}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-xs">{item.pageCount}</td>
-                      <td className="py-3 px-4 text-xs font-mono">
+                      <td className="py-3.5 px-4 text-xs tabular-nums">
+                        {item.pageCount}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs font-mono tabular-nums">
                         {item.ocrConfidence > 0 ? `${item.ocrConfidence}%` : "—"}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4">
                         <Badge
                           variant={
                             item.status === "Approved"
@@ -209,10 +213,10 @@ export default function ScanHistoryPage() {
                           {item.status}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-500">
+                      <td className="py-3.5 px-4 text-xs text-slate-500 tabular-nums">
                         {formatDisplayDateTime(item.createdAt)}
                       </td>
-                      <td className="py-3 pl-4 text-right">
+                      <td className="py-3.5 pl-4 pr-3 text-right">
                         {item.candidateId && (
                           <Button asChild size="sm" variant="outline">
                             <Link href={`/candidates/${item.candidateId}`}>
@@ -232,4 +236,3 @@ export default function ScanHistoryPage() {
     </div>
   );
 }
-

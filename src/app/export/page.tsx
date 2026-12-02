@@ -87,7 +87,7 @@ export default function ExcelExportPage() {
     setExporting(true);
     setExportedMsg(null);
     try {
-      await downloadCandidatesXlsx(exportList, `cv-scanner-${scope}`);
+      await downloadCandidatesXlsx(exportList, `cvora-candidates-${scope}`);
       setExportedMsg(
         `Downloaded formatted Excel (.xlsx) with ${exportList.length} candidate row(s).`
       );
@@ -98,7 +98,7 @@ export default function ExcelExportPage() {
 
   const handleDownloadCsv = () => {
     if (exportList.length === 0) return;
-    downloadCandidatesCsv(exportList, `cv-scanner-${scope}`);
+    downloadCandidatesCsv(exportList, `cvora-candidates-${scope}`);
     setExportedMsg(
       `Downloaded CSV file with ${exportList.length} candidate row(s).`
     );
@@ -108,16 +108,16 @@ export default function ExcelExportPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
             <FileSpreadsheet className="h-6 w-6 text-emerald-600" />
             Excel &amp; CSV Export Center
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Generate professionally formatted .xlsx spreadsheets offline with frozen headers, auto-filters, serial numbers, and status styling.
+            Generate formatted .xlsx workbooks offline with frozen headers, auto-filters, serial numbering, and status pills.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             variant="outline"
@@ -141,26 +141,26 @@ export default function ExcelExportPage() {
       </div>
 
       {exportedMsg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 p-3 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {exportedMsg}
         </div>
       )}
 
-      {/* Export Scope & Filter Controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Export Scope Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card
           onClick={() => setScope("all")}
-          className={`cursor-pointer transition-all ${
+          className={`cursor-pointer transition-all hover:-translate-y-0.5 ${
             scope === "all"
-              ? "ring-2 ring-blue-600 border-blue-600"
+              ? "ring-2 ring-blue-600 border-blue-600 bg-blue-50/30 dark:bg-blue-950/20"
               : "hover:border-slate-300"
           }`}
         >
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-4">
             <CardTitle className="text-sm flex items-center justify-between">
               All Candidates
-              <Badge>{candidates.length}</Badge>
+              <Badge className="tabular-nums">{candidates.length}</Badge>
             </CardTitle>
             <CardDescription>
               Export every stored candidate record in sequential ID order.
@@ -170,16 +170,18 @@ export default function ExcelExportPage() {
 
         <Card
           onClick={() => setScope("filtered")}
-          className={`cursor-pointer transition-all ${
+          className={`cursor-pointer transition-all hover:-translate-y-0.5 ${
             scope === "filtered"
-              ? "ring-2 ring-blue-600 border-blue-600"
+              ? "ring-2 ring-blue-600 border-blue-600 bg-blue-50/30 dark:bg-blue-950/20"
               : "hover:border-slate-300"
           }`}
         >
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-4">
             <CardTitle className="text-sm flex items-center justify-between">
               Filtered Candidates
-              <Badge variant="secondary">{filteredCandidates.length}</Badge>
+              <Badge variant="secondary" className="tabular-nums">
+                {filteredCandidates.length}
+              </Badge>
             </CardTitle>
             <CardDescription>
               Export only candidates matching status, review state, or search filters.
@@ -189,16 +191,18 @@ export default function ExcelExportPage() {
 
         <Card
           onClick={() => setScope("selected")}
-          className={`cursor-pointer transition-all ${
+          className={`cursor-pointer transition-all hover:-translate-y-0.5 ${
             scope === "selected"
-              ? "ring-2 ring-blue-600 border-blue-600"
+              ? "ring-2 ring-blue-600 border-blue-600 bg-blue-50/30 dark:bg-blue-950/20"
               : "hover:border-slate-300"
           }`}
         >
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-4">
             <CardTitle className="text-sm flex items-center justify-between">
               Selected Candidates
-              <Badge variant="warning">{selectedIds.size}</Badge>
+              <Badge variant="warning" className="tabular-nums">
+                {selectedIds.size}
+              </Badge>
             </CardTitle>
             <CardDescription>
               Hand-pick specific rows from the preview table below to export.
@@ -207,21 +211,21 @@ export default function ExcelExportPage() {
         </Card>
       </div>
 
-      {/* Filter Bar for Filtered / Selection View */}
+      {/* Filter Bar + Spreadsheet Preview */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+              <Search className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter candidates by name, ID, email, or skill..."
-                className="pl-9"
+                className="pl-10"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
               <select
                 value={statusFilter}
                 onChange={(e) => {
@@ -229,7 +233,7 @@ export default function ExcelExportPage() {
                   setScope("filtered");
                 }}
                 aria-label="Filter export by candidate status"
-                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
+                className="h-9 w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
               >
                 <option value="all">All Statuses</option>
                 {STATUS_OPTIONS.map((st) => (
@@ -246,7 +250,7 @@ export default function ExcelExportPage() {
                   setScope("filtered");
                 }}
                 aria-label="Filter export by review state"
-                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
+                className="h-9 w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-medium"
               >
                 <option value="all">All Review States</option>
                 <option value="Approved">Approved Only</option>
@@ -259,10 +263,10 @@ export default function ExcelExportPage() {
         <CardContent>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>
-              Spreadsheet columns ({EXCEL_HEADERS.length}): Bold header, frozen top row, Excel auto-filter enabled, auto column widths.
+              Workbook schema ({EXCEL_HEADERS.length} columns): Bold header, frozen top row, Excel auto-filter enabled, auto-fitted column widths.
             </span>
             {scope === "selected" && candidates.length > 0 && (
-              <div className="flex gap-2">
+              <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={() =>
@@ -270,7 +274,7 @@ export default function ExcelExportPage() {
                       new Set(filteredCandidates.map((c) => c.candidateId))
                     )
                   }
-                  className="text-blue-700 hover:underline cursor-pointer"
+                  className="text-blue-700 font-medium hover:underline cursor-pointer"
                 >
                   Select all visible
                 </button>
@@ -290,19 +294,22 @@ export default function ExcelExportPage() {
               No candidate records found to export. Scan or upload CVs first.
             </div>
           ) : (
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
-              <table className="w-full text-xs text-left">
+            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table className="w-full min-w-[780px] text-xs text-left">
                 <thead className="bg-blue-900 text-white">
                   <tr>
-                    <th className="p-2.5 w-8">
+                    <th className="p-3 w-8">
                       <span className="sr-only">Select</span>
                     </th>
                     {EXCEL_HEADERS.slice(0, 9).map((h) => (
-                      <th key={h} className="p-2.5 font-semibold whitespace-nowrap">
+                      <th
+                        key={h}
+                        className="p-3 font-semibold whitespace-nowrap"
+                      >
                         {h}
                       </th>
                     ))}
-                    <th className="p-2.5 font-semibold whitespace-nowrap">
+                    <th className="p-3 font-semibold whitespace-nowrap">
                       Candidate Status
                     </th>
                   </tr>
@@ -316,13 +323,14 @@ export default function ExcelExportPage() {
                         <tr
                           key={cand.candidateId}
                           onClick={() => {
-                            if (scope === "selected") toggleSelect(cand.candidateId);
+                            if (scope === "selected")
+                              toggleSelect(cand.candidateId);
                           }}
-                          className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                          className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${
                             scope === "selected" ? "cursor-pointer" : ""
                           }`}
                         >
-                          <td className="p-2.5">
+                          <td className="p-3">
                             <input
                               type="checkbox"
                               checked={
@@ -339,32 +347,32 @@ export default function ExcelExportPage() {
                               aria-label={`Include ${cand.fullName}`}
                             />
                           </td>
-                          <td className="p-2.5 text-center font-mono">
+                          <td className="p-3 text-center font-mono tabular-nums">
                             {row["Serial Number"]}
                           </td>
-                          <td className="p-2.5 font-mono font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+                          <td className="p-3 font-mono font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">
                             {row["Candidate ID"]}
                           </td>
-                          <td className="p-2.5 font-medium whitespace-nowrap">
+                          <td className="p-3 font-medium whitespace-nowrap">
                             {row["Full Name"]}
                           </td>
-                          <td className="p-2.5 whitespace-nowrap">{row.Email}</td>
-                          <td className="p-2.5 whitespace-nowrap">
+                          <td className="p-3 whitespace-nowrap">{row.Email}</td>
+                          <td className="p-3 whitespace-nowrap">
                             {row["Phone Number"]}
                           </td>
-                          <td className="p-2.5 max-w-[200px] truncate">
+                          <td className="p-3 max-w-[200px] truncate">
                             {row["Technical Skills"]}
                           </td>
-                          <td className="p-2.5 max-w-[160px] truncate">
+                          <td className="p-3 max-w-[160px] truncate">
                             {row["Soft Skills"]}
                           </td>
-                          <td className="p-2.5 max-w-[160px] truncate">
+                          <td className="p-3 max-w-[160px] truncate">
                             {row.Education}
                           </td>
-                          <td className="p-2.5 max-w-[160px] truncate">
+                          <td className="p-3 max-w-[160px] truncate">
                             {row.University}
                           </td>
-                          <td className="p-2.5 whitespace-nowrap">
+                          <td className="p-3 whitespace-nowrap">
                             <StatusBadge status={cand.status} />
                           </td>
                         </tr>
@@ -380,4 +388,3 @@ export default function ExcelExportPage() {
     </div>
   );
 }
-

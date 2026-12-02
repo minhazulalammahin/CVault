@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   CheckCircle2,
-  Database,
   Download,
   HardDrive,
   Monitor,
@@ -41,7 +40,6 @@ import {
   exportFullBackup,
   getSettings,
   importFullBackup,
-  loadSampleDataset,
   updateSettings,
   type FullBackupPayload,
 } from "@/lib/db";
@@ -49,8 +47,8 @@ import { DEFAULT_TECHNICAL_SKILLS } from "@/lib/skills-dictionary";
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
-  const candidatesCount = useLiveQuery(() => db.candidates.count(), []) ?? 0;
-  const docsCount = useLiveQuery(() => db.documents.count(), []) ?? 0;
+  const candidatesCount = useLiveQuery(() => db.candidates.count(), [], 0);
+  const docsCount = useLiveQuery(() => db.documents.count(), [], 0);
 
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
@@ -124,7 +122,7 @@ export default function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cv-scanner-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `cvora-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -160,11 +158,6 @@ export default function SettingsPage() {
     }
   };
 
-  const handleLoadSamples = async () => {
-    const count = await loadSampleDataset();
-    setFeedback(`Loaded ${count} sample candidates into IndexedDB.`);
-  };
-
   const handleClearAll = async () => {
     await clearAllDatabaseData();
     setClearDialogOpen(false);
@@ -174,24 +167,24 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
           <SettingsIcon className="h-6 w-6 text-blue-600" />
-          Application Settings &amp; Offline Backup
+          Settings &amp; Offline Backup
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Configure appearance, OCR extraction dictionary, and local IndexedDB backups.
+          Configure CVora appearance, custom OCR skills dictionary, and local IndexedDB backups.
         </p>
       </div>
 
       {feedback && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 p-3 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {feedback}
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300">
+        <div className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/50 p-3.5 text-xs text-red-700 dark:text-red-300">
           {errorMsg}
         </div>
       )}
@@ -199,7 +192,9 @@ export default function SettingsPage() {
       {/* Theme & Scanner Preferences */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Appearance &amp; Scanner Defaults</CardTitle>
+          <CardTitle className="text-base">
+            Appearance &amp; Scanner Defaults
+          </CardTitle>
           <CardDescription>
             Customize light/dark mode and default recruitment batch settings
           </CardDescription>
@@ -239,7 +234,7 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
                 Default Recruitment Event / Batch Label
               </label>
               <Input
@@ -273,18 +268,21 @@ export default function SettingsPage() {
             Custom Technical Skills Dictionary
           </CardTitle>
           <CardDescription>
-            Built-in dictionary includes {DEFAULT_TECHNICAL_SKILLS.length} skills. Add role-specific or domain tools here so the OCR parser detects them automatically.
+            Built-in dictionary includes {DEFAULT_TECHNICAL_SKILLS.length} skills. Add domain-specific skills here so CVora&apos;s parser detects them automatically.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleAddCustomSkill} className="flex gap-2">
+          <form
+            onSubmit={handleAddCustomSkill}
+            className="flex flex-col sm:flex-row gap-2"
+          >
             <Input
               value={newSkillInput}
               onChange={(e) => setNewSkillInput(e.target.value)}
               placeholder="e.g. Tally Prime, AutoCAD Civil 3D, SAP S/4HANA..."
-              className="max-w-sm"
+              className="w-full sm:max-w-sm"
             />
-            <Button type="submit" size="sm">
+            <Button type="submit" size="sm" className="self-start sm:self-auto">
               <Plus className="h-4 w-4" /> Add Skill
             </Button>
           </form>
@@ -302,7 +300,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleRemoveCustomSkill(sk)}
                     aria-label={`Remove ${sk}`}
-                    className="ml-1 hover:text-red-200 cursor-pointer"
+                    className="ml-1 hover:text-red-500 cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -321,7 +319,7 @@ export default function SettingsPage() {
             Offline Data Backup, Restore &amp; Storage
           </CardTitle>
           <CardDescription>
-            All candidate data and scanned CV pages are stored locally in your browser&apos;s IndexedDB ({candidatesCount} candidates, {docsCount} document sets • {storageInfo}).
+            All candidate data and scanned CV pages are stored locally in IndexedDB ({candidatesCount} candidates, {docsCount} document sets • {storageInfo}).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
@@ -343,10 +341,6 @@ export default function SettingsPage() {
             className="hidden"
             onChange={handleRestoreBackup}
           />
-
-          <Button type="button" variant="secondary" onClick={handleLoadSamples}>
-            <Database className="h-4 w-4" /> Add Sample Candidates
-          </Button>
 
           <Button
             type="button"

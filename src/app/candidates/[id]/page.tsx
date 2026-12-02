@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CandidateReviewEditor } from "@/components/candidates/candidate-review-editor";
+import { AvatarInitials } from "@/components/ui/avatar-initials";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +33,7 @@ import { ReviewStateBadge, StatusBadge } from "@/components/ui/status-badge";
 import { db, deleteCandidateAndDocs } from "@/lib/db";
 import { findDuplicateCandidates } from "@/lib/duplicate-detection";
 import { downloadCandidatesXlsx } from "@/lib/excel-export";
-import { formatDisplayDateTime } from "@/lib/utils";
+import { formatDisplayDateTime, sanitizeExternalUrl } from "@/lib/utils";
 
 export default function CandidateDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -66,7 +67,7 @@ export default function CandidateDetailsPage() {
 
   if (candidate === undefined) {
     return (
-      <div className="py-14 text-center space-y-3">
+      <div className="py-16 text-center space-y-3">
         <p className="text-sm text-slate-500">
           Loading candidate profile for <strong>{candidateId}</strong>...
         </p>
@@ -79,65 +80,79 @@ export default function CandidateDetailsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
+      {/* Profile Hero Header */}
+      <Card className="bg-gradient-to-br from-white via-white to-blue-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20">
+        <CardContent className="p-5 sm:p-6">
           <Link
             href="/candidates"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white mb-4"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Candidates
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Candidates Directory
           </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {candidate.fullName}
-            </h1>
-            <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200">
-              {candidate.candidateId}
-            </span>
-            <StatusBadge status={candidate.status} />
-            <ReviewStateBadge state={candidate.reviewState} />
-          </div>
-          <p className="text-xs text-slate-500">
-            Batch: {candidate.batchLabel} • Scanned{" "}
-            {formatDisplayDateTime(candidate.scanDate)} • OCR Confidence{" "}
-            {candidate.ocrConfidence}%
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setEditMode((v) => !v)}
-          >
-            <Edit3 className="h-4 w-4" />
-            {editMode ? "View Profile" : "Edit Candidate"}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              downloadCandidatesXlsx([candidate], candidate.candidateId)
-            }
-          >
-            <Download className="h-4 w-4" /> Export Excel
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => setDeleteDialogOpen(true)}
-          >
-            <Trash2 className="h-4 w-4" /> Delete
-          </Button>
-        </div>
-      </div>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <AvatarInitials
+                name={candidate.fullName}
+                seed={candidate.candidateId}
+                size="lg"
+              />
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white break-words">
+                    {candidate.fullName}
+                  </h1>
+                  <span className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200/70 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-800">
+                    {candidate.candidateId}
+                  </span>
+                  <StatusBadge status={candidate.status} />
+                  <ReviewStateBadge state={candidate.reviewState} />
+                </div>
+                <p className="text-xs text-slate-500">
+                  Batch: <strong>{candidate.batchLabel}</strong> • Scanned{" "}
+                  {formatDisplayDateTime(candidate.scanDate)} • OCR Confidence{" "}
+                  <span className="font-mono font-semibold">
+                    {candidate.ocrConfidence}%
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditMode((v) => !v)}
+              >
+                <Edit3 className="h-4 w-4" />
+                {editMode ? "View Profile" : "Edit Candidate"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  downloadCandidatesXlsx([candidate], candidate.candidateId)
+                }
+              >
+                <Download className="h-4 w-4" /> Export Excel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 className="h-4 w-4" /> Delete
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {duplicates.length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
           <span>
             Duplicate detected:{" "}
@@ -166,51 +181,53 @@ export default function CandidateDetailsPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Structured Profile Details */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 min-w-0 space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Contact &amp; Links</CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-2.5">
-                  <Mail className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span className="truncate">{candidate.email}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Mail className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span className="min-w-0 break-all sm:break-words">
+                    {candidate.email}
+                  </span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <Phone className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span>{candidate.phone}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Phone className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span className="min-w-0 break-words">{candidate.phone}</span>
                 </div>
-                <div className="flex items-center gap-2.5 sm:col-span-2">
-                  <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
-                  <span>{candidate.address}</span>
+                <div className="flex items-start gap-2.5 sm:col-span-2 min-w-0">
+                  <MapPin className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                  <span className="min-w-0 break-words">{candidate.address}</span>
                 </div>
-                <div className="sm:col-span-2 flex flex-wrap gap-3 pt-1 text-xs">
-                  {candidate.linkedin !== "Not Found" && (
+                <div className="sm:col-span-2 flex flex-wrap gap-2 pt-1 text-xs">
+                  {sanitizeExternalUrl(candidate.linkedin) && (
                     <a
-                      href={candidate.linkedin}
+                      href={sanitizeExternalUrl(candidate.linkedin) ?? undefined}
                       target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-950/60 px-3 py-1 font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100"
                     >
                       LinkedIn <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
-                  {candidate.github !== "Not Found" && (
+                  {sanitizeExternalUrl(candidate.github) && (
                     <a
-                      href={candidate.github}
+                      href={sanitizeExternalUrl(candidate.github) ?? undefined}
                       target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200"
                     >
                       GitHub <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
-                  {candidate.portfolio !== "Not Found" && (
+                  {sanitizeExternalUrl(candidate.portfolio) && (
                     <a
-                      href={candidate.portfolio}
+                      href={sanitizeExternalUrl(candidate.portfolio) ?? undefined}
                       target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-700 hover:underline"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
                     >
                       Portfolio <ExternalLink className="h-3 w-3" />
                     </a>
@@ -267,40 +284,46 @@ export default function CandidateDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <p className="text-xs text-slate-500">Education</p>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 p-3">
+                    <p className="text-[11px] text-slate-500">Education</p>
                     <p className="font-medium mt-0.5">{candidate.education}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-500">University</p>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 p-3">
+                    <p className="text-[11px] text-slate-500">University</p>
                     <p className="font-medium mt-0.5">{candidate.university}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Department</p>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-950/60 p-3">
+                    <p className="text-[11px] text-slate-500">Department</p>
                     <p className="font-medium mt-0.5">{candidate.department}</p>
                   </div>
                 </div>
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <p className="text-xs text-slate-500 mb-1">Work Experience</p>
-                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
+                  <p className="text-xs font-medium text-slate-500 mb-1">
+                    Work Experience
+                  </p>
+                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-300 leading-relaxed">
                     {candidate.experience}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 mb-1">Projects</p>
-                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
+                  <p className="text-xs font-medium text-slate-500 mb-1">
+                    Projects
+                  </p>
+                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-300 leading-relaxed">
                     {candidate.projects}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 mb-1">Certifications</p>
-                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-300">
+                  <p className="text-xs font-medium text-slate-500 mb-1">
+                    Certifications
+                  </p>
+                  <p className="whitespace-pre-line text-slate-700 dark:text-slate-300 leading-relaxed">
                     {candidate.certifications}
                   </p>
                 </div>
                 {candidate.notes && (
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-xs text-slate-500 mb-1">
+                    <p className="text-xs font-medium text-slate-500 mb-1">
                       Recruiter Notes
                     </p>
                     <p className="text-slate-700 dark:text-slate-300">
@@ -313,7 +336,7 @@ export default function CandidateDetailsPage() {
           </div>
 
           {/* Original Scanned Documents + Raw OCR */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 min-w-0 space-y-6">
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-base">
@@ -322,7 +345,9 @@ export default function CandidateDetailsPage() {
                 {docStore?.pdfDataUrl && (
                   <a
                     href={docStore.pdfDataUrl}
-                    download={docStore.pdfFileName || `${candidate.candidateId}.pdf`}
+                    download={
+                      docStore.pdfFileName || `${candidate.candidateId}.pdf`
+                    }
                     className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
                   >
                     <FileText className="h-3.5 w-3.5" /> Download PDF
@@ -334,7 +359,7 @@ export default function CandidateDetailsPage() {
                   docStore.pages.map((p) => (
                     <div
                       key={p.id}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-100 dark:bg-slate-950"
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-100 dark:bg-slate-950 shadow-2xs"
                     >
                       <img
                         src={p.imageDataUrl}
@@ -358,7 +383,7 @@ export default function CandidateDetailsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-100 dark:bg-slate-950 p-3 font-mono text-xs text-slate-700 dark:text-slate-300">
+                <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 dark:bg-slate-950 p-3.5 font-mono text-xs text-slate-700 dark:text-slate-300">
                   {candidate.rawOcrText || "No OCR text recorded."}
                 </pre>
               </CardContent>
@@ -391,4 +416,3 @@ export default function CandidateDetailsPage() {
     </div>
   );
 }
-

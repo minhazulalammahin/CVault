@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BarChart3, Filter } from "lucide-react";
+import { BarChart3, CheckCircle2, Filter, Layers, Sparkles, Users } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -39,7 +39,7 @@ const STATUS_OPTIONS: CandidateStatus[] = [
 ];
 
 const PALETTE = [
-  "#1e40af",
+  "#1d4ed8",
   "#2563eb",
   "#0ea5e9",
   "#10b981",
@@ -47,6 +47,13 @@ const PALETTE = [
   "#ef4444",
   "#8b5cf6",
 ];
+
+const TOOLTIP_STYLE = {
+  borderRadius: "12px",
+  border: "1px solid #e2e8f0",
+  boxShadow: "0 10px 25px -5px rgba(15, 23, 42, 0.08)",
+  fontSize: "12px",
+};
 
 export default function AnalyticsPage() {
   const candidates = useLiveQuery(() => db.candidates.toArray(), [], []);
@@ -80,6 +87,25 @@ export default function AnalyticsPage() {
       return true;
     });
   }, [candidates, daysWindow, skillFilter, statusFilter]);
+
+  const summaryMetrics = useMemo(() => {
+    const uniqueSkills = new Set<string>();
+    let ocrSum = 0;
+    let approved = 0;
+    filtered.forEach((c) => {
+      c.technicalSkills.forEach((s) => uniqueSkills.add(s));
+      ocrSum += c.ocrConfidence || 0;
+      if (c.reviewState === "Approved") approved++;
+    });
+    return {
+      total: filtered.length,
+      uniqueSkills: uniqueSkills.size,
+      avgOcr: filtered.length ? Math.round(ocrSum / filtered.length) : 0,
+      approvalRate: filtered.length
+        ? Math.round((approved / filtered.length) * 100)
+        : 0,
+    };
+  }, [filtered]);
 
   const skillsDistribution = useMemo(() => {
     const map = new Map<string, number>();
@@ -160,25 +186,27 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Header + Filter Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
             <BarChart3 className="h-6 w-6 text-blue-600" />
-            Recruitment Analytics
+            Talent &amp; Pipeline Analytics
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Interactive insights across {filtered.length} matching candidate(s)
+            Interactive breakdown across {filtered.length} matching candidate profile(s)
           </p>
         </div>
 
-        {/* Interactive Filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Filter className="h-4 w-4 text-slate-400" />
+        <Card className="p-2.5 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 rounded-xl w-full lg:w-auto">
+          <span className="inline-flex items-center gap-1.5 px-1 text-xs font-medium text-slate-500">
+            <Filter className="h-3.5 w-3.5" /> Filters
+          </span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Filter analytics by status"
-            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium"
+            className="h-9 sm:h-8 w-full sm:w-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-xs font-medium"
           >
             <option value="all">All Statuses</option>
             {STATUS_OPTIONS.map((s) => (
@@ -192,7 +220,7 @@ export default function AnalyticsPage() {
             value={skillFilter}
             onChange={(e) => setSkillFilter(e.target.value)}
             aria-label="Filter analytics by skill"
-            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium max-w-[150px]"
+            className="h-9 sm:h-8 w-full sm:w-auto sm:max-w-[160px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-xs font-medium"
           >
             <option value="all">All Skills</option>
             {allSkills.map((sk) => (
@@ -206,7 +234,7 @@ export default function AnalyticsPage() {
             value={daysWindow}
             onChange={(e) => setDaysWindow(Number(e.target.value))}
             aria-label="Filter analytics by date window"
-            className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium"
+            className="h-9 sm:h-8 w-full sm:w-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-xs font-medium"
           >
             <option value={7}>Last 7 Days</option>
             <option value={14}>Last 14 Days</option>
@@ -219,6 +247,7 @@ export default function AnalyticsPage() {
               type="button"
               variant="ghost"
               size="sm"
+              className="h-8"
               onClick={() => {
                 setStatusFilter("all");
                 setSkillFilter("all");
@@ -227,7 +256,55 @@ export default function AnalyticsPage() {
               Reset
             </Button>
           )}
-        </div>
+        </Card>
+      </div>
+
+      {/* Quick Analytics Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <span className="h-10 w-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
+              <Users className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs text-slate-500">Filtered Candidates</p>
+              <p className="text-xl font-bold tabular-nums">{summaryMetrics.total}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <span className="h-10 w-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 flex items-center justify-center shrink-0">
+              <Layers className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs text-slate-500">Distinct Tech Skills</p>
+              <p className="text-xl font-bold tabular-nums">{summaryMetrics.uniqueSkills}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <span className="h-10 w-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 flex items-center justify-center shrink-0">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs text-slate-500">Avg OCR Confidence</p>
+              <p className="text-xl font-bold tabular-nums">{summaryMetrics.avgOcr}%</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <span className="h-10 w-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs text-slate-500">Review Approval Rate</p>
+              <p className="text-xl font-bold tabular-nums">{summaryMetrics.approvalRate}%</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Charts Grid */}
@@ -245,11 +322,35 @@ export default function AnalyticsPage() {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={skillsDistribution}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-20} textAnchor="end" height={55} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#1e40af" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#94a3b8"
+                    strokeOpacity={0.22}
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    interval={0}
+                    angle={-20}
+                    textAnchor="end"
+                    height={55}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Bar
+                    dataKey="count"
+                    name="Candidates"
+                    fill="#1d4ed8"
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -281,7 +382,7 @@ export default function AnalyticsPage() {
                       <Cell key={idx} fill={PALETTE[idx % PALETTE.length]} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
                 </PieChart>
               </ResponsiveContainer>
@@ -297,11 +398,31 @@ export default function AnalyticsPage() {
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={experienceDistribution}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="range" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#94a3b8"
+                  strokeOpacity={0.22}
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="range"
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Bar
+                  dataKey="count"
+                  name="Candidates"
+                  fill="#0ea5e9"
+                  radius={[6, 6, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -332,7 +453,7 @@ export default function AnalyticsPage() {
                       <Cell key={idx} fill={PALETTE[idx % PALETTE.length]} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
                 </PieChart>
               </ResponsiveContainer>
@@ -350,19 +471,35 @@ export default function AnalyticsPage() {
               <AreaChart data={dailyStats}>
                 <defs>
                   <linearGradient id="dailyArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#94a3b8"
+                  strokeOpacity={0.22}
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="scans"
+                  name="Scans"
                   stroke="#2563eb"
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   fill="url(#dailyArea)"
                 />
               </AreaChart>
@@ -373,4 +510,3 @@ export default function AnalyticsPage() {
     </div>
   );
 }
-

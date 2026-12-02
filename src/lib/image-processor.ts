@@ -426,3 +426,103 @@ export async function processScannedImage(options: {
   };
 }
 
+/**
+ * Prepares a document image specifically for optimal Tesseract LSTM OCR:
+ * - Upscales small images so text cap height >= 24px
+ * - Adds 24px white quiet border (prevents edge clipping by Tesseract)
+ * - Normalizes luminance via 2%..98% contrast stretch (reduces shadows & noise)
+ */
+export async function prepareImageForOcr(
+  dataUrl: string,
+  extraRotationDeg = 0
+): Promise<string> {
+  const img = await loadImageElement(dataUrl);
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+
+  const longest = Math.max(srcW, srcH, 1);
+  const targetLongest = longest < 1500 ? 1800 : Math.min(2400, longest);
+  const scale = targetLongest / longest;
+
+  const scaledW = Math.max(1, Math.round(srcW * scale));
+  const scaledH = Math.max(1, Math.round(srcH * scale));
+  const normRot = ((extraRotationDeg % 360) + 360) % 360;
+  const swap = normRot === 90 || normRot === 270;
+
+  const pad = 24;
+  const outW = (swap ? scaledH : scaledW) + pad * 2;
+  const outH = (swap ? scaledW : scaledH) + pad * 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return dataUrl;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  ctx.save();
+  ctx.translate(outW / 2, outH / 2);
+  if (normRot !== 0) {
+    ctx.rotate((normRot * Math.PI) / 180);
+  }
+  ctx.drawImage(img, -scaledW / 2, -scaledH / 2, scaledW, scaledH);
+  ctx.restore();
+
+  // Grayscale + percentile contrast stretch to clean shadows and boost dark ink
+  const imgData = ctx.getImageData(0, 0, outW, outH);
+  const d = imgData.data;
+  const hist = new Uint32Array(256);
+  const totalPixels = outW * outH;
+  const gray = new Uint8Array(totalPixels);
+
+  for (let i = 0; i < totalPixels; i++) {
+    const idx = i * 4;
+    const g = Math.round(
+      0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]
+    );
+    gray[i] = g;
+    hist[g]++;
+  }
+
+  let low = 0;
+  let high = 255;
+  let acc = 0;
+  const lowTarget = totalPixels * 0.02;
+  const highTarget = totalPixels * 0.96;
+
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc >= lowTarget) {
+      low = v;
+      break;
+    }
+  }
+  acc = 0;
+  for (let v = 255; v >= 0; v--) {
+    acc += totalPixels - (totalPixels - hist[v]);
+    if (acc >= totalPixels - highTarget) {
+      high = v;
+      break;
+    }
+  }
+
+  const range = Math.max(24, high - low);
+  for (let i = 0; i < totalPixels; i++) {
+    let norm = ((gray[i] - low) * 255) / range;
+    // Slight S-curve boost to push paper background cleanly to white
+    if (norm > 210) norm = 255;
+    else if (norm < 40) norm = Math.max(0, norm * 0.75);
+    const val = Math.max(0, Math.min(255, Math.round(norm)));
+    const idx = i * 4;
+    d[idx] = d[idx + 1] = d[idx + 2] = val;
+    d[idx + 3] = 255;
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+

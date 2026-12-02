@@ -3,18 +3,27 @@ import "./globals.css";
 import { ThemeProvider } from "@/context/theme-context";
 import { ScanQueueProvider } from "@/context/scan-queue-context";
 import { AppShell } from "@/components/layout/app-shell";
+import { PwaRegister } from "@/components/pwa-register";
 
 export const metadata: Metadata = {
-  title: "CV Scanner AI — Offline-First Recruitment & Resume Extraction",
+  title: "CVora — AI-Powered CV Scanner & Recruitment Platform",
   description:
-    "Scan physical CVs with your mobile camera, extract structured candidate profiles offline with OCR, review and organize records, and export to Excel.",
+    "Scan physical CVs with your mobile camera, extract structured candidate profiles offline with OCR, review and organize talent pipelines, and export formatted Excel spreadsheets.",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "CVora",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  themeColor: "#1e40af",
+  themeColor: "#1d4ed8",
 };
 
 export default function RootLayout({
@@ -24,7 +33,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-screen antialiased selection:bg-blue-600/15 selection:text-blue-900 dark:selection:bg-blue-400/20 dark:selection:text-blue-100">
+        <PwaRegister />
         <ThemeProvider>
           <ScanQueueProvider>
             <AppShell>{children}</AppShell>
@@ -34,4 +44,3 @@ export default function RootLayout({
     </html>
   );
 }
-
